@@ -1,0 +1,170 @@
+[
+  {
+    "index": 1,
+    "file": "part_01.png",
+    "bbox": [
+      280,
+      81,
+      577,
+      665
+    ],
+    "width": 297,
+    "height": 584,
+    "area": 81530,
+    "name": "01_head"
+  },
+  {
+    "index": 2,
+    "file": "part_02.png",
+    "bbox": [
+      695,
+      182,
+      1371,
+      480
+    ],
+    "width": 676,
+    "height": 298,
+    "area": 45923,
+    "name": "02_plumes"
+  },
+  {
+    "index": 3,
+    "file": "part_03.png",
+    "bbox": [
+      1492,
+      132,
+      1785,
+      553
+    ],
+    "width": 293,
+    "height": 421,
+    "area": 64808,
+    "name": "03_torso"
+  },
+  {
+    "index": 4,
+    "file": "part_04.png",
+    "bbox": [
+      1990,
+      54,
+      2475,
+      636
+    ],
+    "width": 485,
+    "height": 582,
+    "area": 117892,
+    "name": "04_flags"
+  },
+  {
+    "index": 5,
+    "file": "part_05.png",
+    "bbox": [
+      306,
+      662,
+      608,
+      817
+    ],
+    "width": 302,
+    "height": 155,
+    "area": 30622,
+    "name": "05_arm_upper_front"
+  },
+  {
+    "index": 6,
+    "file": "part_06.png",
+    "bbox": [
+      840,
+      685,
+      1207,
+      795
+    ],
+    "width": 367,
+    "height": 110,
+    "area": 26319,
+    "name": "06_arm_lower_front"
+  },
+  {
+    "index": 7,
+    "file": "part_07.png",
+    "bbox": [
+      1520,
+      664,
+      1818,
+      814
+    ],
+    "width": 298,
+    "height": 150,
+    "area": 29272,
+    "name": "07_arm_upper_back"
+  },
+  {
+    "index": 8,
+    "file": "part_08.png",
+    "bbox": [
+      2121,
+      710,
+      2426,
+      804
+    ],
+    "width": 305,
+    "height": 94,
+    "area": 19690,
+    "name": "08_arm_lower_back"
+  },
+  {
+    "index": 9,
+    "file": "part_09.png",
+    "bbox": [
+      137,
+      874,
+      695,
+      1453
+    ],
+    "width": 558,
+    "height": 579,
+    "area": 195160,
+    "name": "09_skirt"
+  },
+  {
+    "index": 10,
+    "file": "part_10.png",
+    "bbox": [
+      818,
+      919,
+      1036,
+      1489
+    ],
+    "width": 218,
+    "height": 570,
+    "area": 72004,
+    "name": "10_leg_front"
+  },
+  {
+    "index": 11,
+    "file": "part_11.png",
+    "bbox": [
+      1174,
+      916,
+      1391,
+      1477
+    ],
+    "width": 217,
+    "height": 561,
+    "area": 70516,
+    "name": "11_leg_back"
+  },
+  {
+    "index": 12,
+    "file": "part_12.png",
+    "bbox": [
+      1408,
+      1118,
+      2640,
+      1286
+    ],
+    "width": 1232,
+    "height": 168,
+    "area": 42880,
+    "name": "12_spear"
+  }
+]

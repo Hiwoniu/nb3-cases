@@ -1,0 +1,2574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>《穆桂英挂帅》传统皮影戏 — Nano Banana 3 骨骼拆解与实时交互展示</title>
+<style>
+  :root {
+    --ink: #120d0a;
+    --paper: #f5ebd6;
+    --vermilion: #b8291e;
+    --gold: #e6b85c;
+    --gold-bright: #ffd97d;
+    --silver: #e8ecef;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #090604;
+    color: var(--paper);
+    font-family: "STKaiti", "Kaiti SC", "KaiTi", "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  }
+  #stage-wrap {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 48%, #21140c 0%, #090604 82%);
+  }
+  #canvas-box {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    overflow: hidden;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.92);
+    background: #0c0705;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    #canvas-box {
+      width: min(100vw, calc(100vh * 9 / 16));
+      height: min(100vh, calc(100vw * 16 / 9));
+    }
+    #top-hud {
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 94%;
+      border-radius: 18px;
+      top: 12px;
+    }
+    #move-bar {
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 94%;
+      border-radius: 16px;
+      bottom: 12px;
+    }
+  }
+  canvas#play-canvas {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  canvas#play-canvas:active { cursor: grabbing; }
+
+  /* Opening 2.2s Flow ambience video element (drawn directly onto #play-canvas at 60fps!) */
+  video#intro-vid {
+    position: absolute; width: 1px; height: 1px;
+    opacity: 0; pointer-events: none; z-index: -1;
+  }
+
+  /* Top Control HUD (auto-dims during 60s Director Film so recording stays cinema-clean!) */
+  #top-hud {
+    position: absolute;
+    top: 14px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(18, 11, 7, 0.82);
+    border: 1px solid rgba(230, 184, 92, 0.42);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.65);
+    backdrop-filter: blur(8px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    white-space: nowrap;
+  }
+  body.film-playing #top-hud {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(-12px);
+  }
+  body.film-playing:hover #top-hud.allow-hover {
+    opacity: 0.92;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .hud-btn {
+    appearance: none;
+    border: 1px solid rgba(230, 184, 92, 0.45);
+    background: linear-gradient(180deg, rgba(54, 31, 18, 0.92), rgba(28, 15, 9, 0.95));
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 13.5px;
+    letter-spacing: 0.5px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .hud-btn:hover {
+    border-color: var(--gold-bright);
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 12px rgba(230, 184, 92, 0.28);
+  }
+  .hud-btn.primary {
+    background: linear-gradient(180deg, #c93325, #8a1b12);
+    border-color: #f3c16c;
+    color: #fff7e6;
+    font-weight: 600;
+  }
+  .hud-btn.active {
+    background: linear-gradient(180deg, #574525, #332612);
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+  }
+  .swatch-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    display: inline-block;
+    border: 1px solid rgba(255,255,255,0.75);
+  }
+
+  /* Bottom Action Shortcut Strip (Interactive Mode only) */
+  #move-bar {
+    position: absolute;
+    bottom: 12px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 11;
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(16, 10, 7, 0.78);
+    border: 1px solid rgba(230, 184, 92, 0.32);
+    font-size: 12.5px;
+    color: rgba(245, 235, 214, 0.88);
+    transition: opacity 0.35s ease;
+    white-space: nowrap;
+  }
+  body.film-playing #move-bar { opacity: 0; pointer-events: none; }
+  .key-pill {
+    cursor: pointer;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(230, 184, 92, 0.14);
+    border: 1px solid rgba(230, 184, 92, 0.35);
+    color: #ffe6a8;
+    transition: background 0.15s;
+  }
+  .key-pill:hover { background: rgba(230, 184, 92, 0.30); }
+
+  /* Persistent Corner Attribution Badge (Required by unified spec, centered-safe & unobtrusive) */
+  #nb3-corner-tag {
+    position: absolute;
+    top: 16px; right: 20px;
+    z-index: 10;
+    padding: 4px 11px;
+    border-radius: 4px;
+    background: rgba(16, 10, 6, 0.72);
+    border: 1px solid rgba(230, 184, 92, 0.38);
+    color: rgba(245, 226, 184, 0.88);
+    font-size: 12px;
+    letter-spacing: 0.8px;
+    pointer-events: none;
+  }
+  body.film-playing #nb3-corner-tag { opacity: 0; }
+
+  /* NB3 Original Sheet Modal (for interactive inspection of raw NB3 outputs) */
+  #raw-modal {
+    position: absolute; inset: 0;
+    z-index: 25;
+    background: rgba(10, 6, 4, 0.88);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 28px;
+  }
+  #raw-modal.open { display: flex; }
+  .modal-card {
+    max-width: 1020px; width: 92%;
+    background: #1a110b;
+    border: 1px solid rgba(230, 184, 92, 0.55);
+    border-radius: 12px;
+    padding: 18px 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.9);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(230, 184, 92, 0.25);
+    padding-bottom: 8px;
+  }
+  .modal-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  }
+  .modal-item {
+    background: #100a06;
+    border: 1px solid rgba(230, 184, 92, 0.25);
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+  }
+  .modal-item img {
+    width: 100%; height: 185px; object-fit: contain;
+    background: #fff; border-radius: 4px;
+  }
+  .modal-item p {
+    margin-top: 6px; font-size: 12.5px; color: #ebd9b4;
+  }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <div id="canvas-box">
+    <canvas id="play-canvas" width="1920" height="1080"></canvas>
+    <video id="intro-vid" muted playsinline preload="auto"></video>
+
+    <div id="nb3-corner-tag">素材由 Nano Banana 3 生成</div>
+
+    <div id="top-hud">
+      <button class="hud-btn primary" id="btn-play-film" title="播放 60 秒完整叙事大片">▶ 播放 60s 展示片</button>
+      <button class="hud-btn" id="btn-armor">
+        <span class="swatch-dot" id="armor-dot" style="background:#c92d20"></span>
+        <span id="armor-label">换银白甲 #E8ECEF</span>
+      </button>
+      <button class="hud-btn" id="btn-she">请佘太君压阵</button>
+      <button class="hud-btn" id="btn-lamp">油灯游走光影</button>
+      <button class="hud-btn" id="btn-raw">查看 NB3 原图与拆件</button>
+    </div>
+
+    <div id="move-bar">
+      <span>拖拽下方<strong>三根竹签操纵杆</strong>或点招式：</span>
+      <span class="key-pill" data-act="thrust">[J] 梨花直刺</span>
+      <span class="key-pill" data-act="sweep">[K] 凤舞上挑</span>
+      <span class="key-pill" data-act="kick">[L] 凌空飞踢</span>
+      <span class="key-pill" data-act="leap">[Space] 后跃回马枪</span>
+    </div>
+
+    <div id="raw-modal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 style="color:var(--gold-bright);font-weight:600;letter-spacing:1px;">Google Flow · Nano Banana 3 (2K) 原始产出素材对照</h3>
+          <button class="hud-btn" id="btn-close-modal">关闭 ×</button>
+        </div>
+        <div class="modal-grid">
+          <div class="modal-item">
+            <img id="m-img-1" alt="穆桂英原图" />
+            <p>① 一句话直出穆桂英镂空皮影 (2K)</p>
+          </div>
+          <div class="modal-item">
+            <img id="m-img-2" alt="12关节拆解补全" />
+            <p>② 12 独立关节拆解与圆润叠压轴位补全</p>
+          </div>
+          <div class="modal-item">
+            <img id="m-img-3" alt="银白甲局部编辑" />
+            <p>③ 指定色号 #E8ECEF 银白甲像素对齐编辑</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets-data.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const W = 1920, H = 1080;
+  const PW = 1080, PH = 1920;
+  const P_SCALE = 0.92;
+  const P_STAGE_TOP = 330;
+  const P_STAGE_H = Math.round(H * P_SCALE); // 994px (1:1 aspect ratio, zero distortion)
+  const P_CAM_TX = PW * 0.5 - (W * 0.5) * P_SCALE;
+  const P_CAM_TY = P_STAGE_TOP;
+
+  const canvas = document.getElementById("play-canvas");
+  const ctx = canvas.getContext("2d");
+  const introVid = document.getElementById("intro-vid");
+
+  let isPortrait = false;
+  let simNowSec = 0;
+  let queuedCaption = null;
+  let queuedFinale = null;
+
+  function syncCanvasAspect() {
+    const wantPortrait = window.innerHeight > window.innerWidth;
+    const targetW = wantPortrait ? PW : W;
+    const targetH = wantPortrait ? PH : H;
+    if (wantPortrait !== isPortrait || canvas.width !== targetW || canvas.height !== targetH) {
+      isPortrait = wantPortrait;
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+  }
+  window.addEventListener("resize", syncCanvasAspect);
+  syncCanvasAspect();
+
+  // ---------------------------------------------------------------------------
+  // 1. Offline Asset Loader (Data URI bundle first -> file fallback, zero CDN!)
+  // ---------------------------------------------------------------------------
+  const ASSETS = window.NB3_ASSETS || {};
+  const FALLBACK_PATHS = {
+    raw_mu_red: "../raw/mu_guiying_red_full_2k.jpg",
+    raw_mu_white: "../raw/mu_guiying_white_full_2k.jpg",
+    raw_mu_parts_red: "../raw/mu_parts_red_2k.jpg",
+    raw_mu_parts_white: "../raw/mu_parts_white_2k.jpg",
+    raw_calligraphy: "../raw/calligraphy_title_lyrics_2k.jpg",
+    stage_frame_16x9: "assets/stage_frame_16x9.jpg",
+    mu_red_full: "assets/mu_red_full.png",
+    mu_white_full: "assets/mu_white_full.png",
+    she_taijun: "assets/she_taijun.png",
+    liao_full: "assets/liao_full.png",
+    calligraphy_title: "assets/calligraphy_title.png",
+    calligraphy_lyrics: "assets/calligraphy_lyrics.png",
+    intro_video: "assets/intro_lamp_curtain.mp4"
+  };
+  const MU_PART_NAMES = [
+    "01_head","02_plumes","03_torso","04_flags",
+    "05_arm_upper_front","06_arm_lower_front","07_arm_upper_back","08_arm_lower_back",
+    "09_skirt","10_leg_front","11_leg_back","12_spear"
+  ];
+  MU_PART_NAMES.forEach(n => {
+    FALLBACK_PATHS["mu_r_" + n] = "assets/mu_red_parts/" + n + ".png";
+    FALLBACK_PATHS["mu_w_" + n] = "assets/mu_white_parts/" + n + ".png";
+  });
+  const LIAO_PART_NAMES = [
+    "01_head","02_flags","03_torso","04_arm_upper",
+    "05_skirt","06_arm_lower","07_leg_front","08_leg_back","09_blade"
+  ];
+  LIAO_PART_NAMES.forEach(n => {
+    FALLBACK_PATHS["liao_" + n] = "assets/liao_parts/" + n + ".png";
+  });
+
+  const IMGS = {};
+  const GLOW_CACHE = {};   // Pre-blurred translucent subsurface glow sprite per image key
+  const SHADOW_CACHE = {}; // Soft warm-brown donkey-hide contact shadow sprite per image key
+
+  function buildSubsurfaceSprites(key, img) {
+    // Downscaled pre-blurred sprite for 60fps zero-cost subsurface backlight glow & soft shadow!
+    const sc = 0.25;
+    const gw = Math.max(8, Math.round(img.naturalWidth * sc)) + 24;
+    const gh = Math.max(8, Math.round(img.naturalHeight * sc)) + 24;
+
+    const gc = document.createElement("canvas");
+    gc.width = gw; gc.height = gh;
+    const gctx = gc.getContext("2d");
+    gctx.filter = "blur(6px) saturate(180%) brightness(125%)";
+    gctx.drawImage(img, 12, 12, gw - 24, gh - 24);
+    GLOW_CACHE[key] = { canvas: gc, pad: 12 / sc };
+
+    const scv = document.createElement("canvas");
+    scv.width = gw; scv.height = gh;
+    const sctx = scv.getContext("2d");
+    sctx.filter = "blur(4px)";
+    sctx.drawImage(img, 12, 12, gw - 24, gh - 24);
+    sctx.filter = "none";
+    sctx.globalCompositeOperation = "source-in";
+    sctx.fillStyle = "rgba(42, 22, 8, 0.85)";
+    sctx.fillRect(0, 0, gw, gh);
+    SHADOW_CACHE[key] = { canvas: scv, pad: 12 / sc };
+  }
+
+  function loadAllAssets() {
+    const keys = Object.keys(FALLBACK_PATHS).filter(k => k !== "intro_video");
+    const promises = keys.map(k => new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => {
+        IMGS[k] = im;
+        if (!k.startsWith("raw_") && k !== "stage_frame_16x9") {
+          buildSubsurfaceSprites(k, im);
+        }
+        resolve();
+      };
+      im.onerror = () => resolve();
+      im.src = ASSETS[k] || FALLBACK_PATHS[k];
+    }));
+    if (ASSETS.intro_video || FALLBACK_PATHS.intro_video) {
+      const vidPromise = new Promise((resolve) => {
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        introVid.addEventListener("loadeddata", done, { once: true });
+        introVid.addEventListener("error", done, { once: true });
+        setTimeout(done, 4000);
+        introVid.src = ASSETS.intro_video || FALLBACK_PATHS.intro_video;
+        introVid.load();
+      });
+      promises.push(vidPromise);
+    }
+    return Promise.all(promises);
+  }
+
+  // Populate inspection modal images
+  function setupModal() {
+    document.getElementById("m-img-1").src = ASSETS.raw_mu_red || FALLBACK_PATHS.raw_mu_red;
+    document.getElementById("m-img-2").src = ASSETS.raw_mu_parts_red || FALLBACK_PATHS.raw_mu_parts_red;
+    document.getElementById("m-img-3").src = ASSETS.raw_mu_parts_white || FALLBACK_PATHS.raw_mu_parts_white;
+  }
+
+  // Pre-generate subtle coarse woven cloth texture pattern
+  const clothPatternCanvas = (() => {
+    const c = document.createElement("canvas");
+    c.width = 96; c.height = 96;
+    const x = c.getContext("2d");
+    x.fillStyle = "rgba(0,0,0,0)";
+    x.fillRect(0, 0, 96, 96);
+    for (let i = 0; i < 96; i += 3) {
+      x.fillStyle = (i % 6 === 0) ? "rgba(75,48,22,0.045)" : "rgba(255,245,220,0.025)";
+      x.fillRect(0, i, 96, 1);
+      x.fillRect(i, 0, 1, 96);
+    }
+    return c;
+  })();
+  let clothPattern = null;
+
+  // ---------------------------------------------------------------------------
+  // 2. Authentic Pinhole-Calibrated Skeletal Rigs (Mu Guiying 12-bone & Liao 9-bone)
+  // ---------------------------------------------------------------------------
+  const MU_RIG_DEF = {
+    torso:  { part: "03_torso",           pivot: [160, 384] },
+    head:   { part: "01_head",            parent: "torso",  attach: [158, 56],  pivot: [174, 430] },
+    plumes: { part: "02_plumes",          parent: "head",   attach: [132, 175], pivot: [648, 265] },
+    flags:  { part: "04_flags",           parent: "torso",  attach: [85, 205],  pivot: [450, 445] },
+    skirt:  { part: "09_skirt",           parent: "torso",  attach: [152, 335], pivot: [272, 35]  },
+    leg_f:  { part: "10_leg_front",       parent: "torso",  attach: [185, 415], pivot: [111, 43]  },
+    leg_b:  { part: "11_leg_back",        parent: "torso",  attach: [110, 415], pivot: [81, 42]   },
+    arm_uf: { part: "05_arm_upper_front", parent: "torso",  attach: [115, 138], pivot: [44, 77]   },
+    arm_lf: { part: "06_arm_lower_front", parent: "arm_uf", attach: [266, 88],  pivot: [35, 38]   },
+    arm_ub: { part: "07_arm_upper_back",  parent: "torso",  attach: [208, 140], pivot: [48, 71]   },
+    arm_lb: { part: "08_arm_lower_back",  parent: "arm_ub", attach: [263, 85],  pivot: [32, 48]   },
+    spear:  { part: "12_spear",           parent: "arm_lf", attach: [332, 52],  pivot: [340, 86]  }
+  };
+  const MU_Z_ORDER = ["flags","arm_ub","arm_lb","leg_b","leg_f","torso","skirt","plumes","head","spear","arm_uf","arm_lf"];
+
+  // Exploded knolling offsets (relative to stage center) for Capability 2 dramatic disassembly!
+  const MU_EXPLODE_OFFSETS = {
+    head:   [-355, -215, -8],
+    plumes: [-50,  -265,  5],
+    torso:  [ 180, -215,  0],
+    flags:  [ 415, -205,  8],
+    arm_uf: [-355, -25,   0],
+    arm_lf: [-115, -25,   0],
+    arm_ub: [ 135, -25,   0],
+    arm_lb: [ 370, -25,   0],
+    skirt:  [-350,  185,  0],
+    leg_f:  [-130,  190,  0],
+    leg_b:  [  35,  190,  0],
+    spear:  [ 295,  210,  0]
+  };
+
+  const LIAO_RIG_DEF = {
+    torso: { part: "03_torso",     pivot: [200, 480] },
+    head:  { part: "01_head",      parent: "torso", attach: [176, 92],  pivot: [254, 633] },
+    flags: { part: "02_flags",     parent: "torso", attach: [315, 220], pivot: [55, 650]  },
+    skirt: { part: "05_skirt",     parent: "torso", attach: [200, 425], pivot: [290, 120] },
+    leg_f: { part: "07_leg_front", parent: "torso", attach: [125, 555], pivot: [235, 54]  },
+    leg_b: { part: "08_leg_back",  parent: "torso", attach: [285, 555], pivot: [104, 56]  },
+    arm_u: { part: "04_arm_upper", parent: "torso", attach: [235, 165], pivot: [127, 43]  },
+    arm_l: { part: "06_arm_lower", parent: "arm_u", attach: [113, 393], pivot: [285, 38]  },
+    blade: { part: "09_blade",     parent: "arm_l", attach: [68, 222],  pivot: [645, 148] }
+  };
+  const LIAO_Z_ORDER = ["flags","leg_b","leg_f","torso","skirt","head","blade","arm_u","arm_l"];
+
+  // 2D 3x3 Homogeneous Matrix Helpers
+  function matIdentity() { return [1, 0, 0, 0, 1, 0]; } // [a, b, c, d, tx, ty] where x' = a*x + c*y + tx, y' = b*x + d*y + ty
+  function matMul(A, B) {
+    return [
+      A[0]*B[0] + A[2]*B[1],
+      A[1]*B[0] + A[3]*B[1],
+      A[0]*B[2] + A[2]*B[3],
+      A[1]*B[2] + A[3]*B[3],
+      A[0]*B[4] + A[2]*B[5] + A[4],
+      A[1]*B[4] + A[3]*B[5] + A[5]
+    ];
+  }
+  function matTransRotScale(tx, ty, deg, sx = 1, sy = 1) {
+    const r = deg * Math.PI / 180;
+    const c = Math.cos(r), s = Math.sin(r);
+    return [c * sx, s * sx, -s * sy, c * sy, tx, ty];
+  }
+  function matApply(M, x, y) {
+    return [M[0]*x + M[2]*y + M[4], M[1]*x + M[3]*y + M[5]];
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // Solve 2-bone IK in world space so Mu Guiying's back hand ALWAYS grips the spear shaft!
+  function solveMuBackArmIK(mats, scale, torsoDeg) {
+    const torsoM = mats.torso;
+    const [tpx, tpy] = MU_RIG_DEF.torso.pivot;
+    const [sax, say] = MU_RIG_DEF.arm_ub.attach;
+    const shoulderW = matApply(torsoM, sax - tpx, say - tpy);
+
+    // Target point on spear shaft (local pixel (575, 86) relative to spear pivot (340, 86) -> (+235, 0))
+    const spearM = mats.spear;
+    const targetW = matApply(spearM, 235, -4);
+
+    const dx = targetW[0] - shoulderW[0];
+    const dy = targetW[1] - shoulderW[1];
+    const dist = Math.hypot(dx, dy);
+
+    // Effective bone lengths in world pixels:
+    // arm_ub: pivot (48,71) -> elbow (263,85) => len1_local = 215.5, base angle offset +3.7 deg
+    // arm_lb: pivot (32,48) -> palm  (252,48) => len2_local = 220.0
+    const L1 = 215.5 * scale;
+    const L2 = 220.0 * scale;
+    const dClamped = clamp(dist, Math.abs(L1 - L2) + 4, L1 + L2 - 4);
+
+    const baseWorldDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+    const cosA = clamp((L1*L1 + dClamped*dClamped - L2*L2) / (2 * L1 * dClamped), -1, 1);
+    const cosB = clamp((L1*L1 + L2*L2 - dClamped*dClamped) / (2 * L1 * L2), -1, 1);
+    const angA = Math.acos(cosA) * 180 / Math.PI; // bend elbow downward (+angle)
+    const angB = Math.acos(cosB) * 180 / Math.PI;
+
+    const worldUpperDeg = baseWorldDeg + angA - 3.7;
+    const localUpperDeg = worldUpperDeg - torsoDeg;
+    const localLowerDeg = -(180 - angB) + 3.7;
+
+    mats.arm_ub = matMul(torsoM, matTransRotScale(sax - tpx, say - tpy, localUpperDeg));
+    const [upx, upy] = MU_RIG_DEF.arm_ub.pivot;
+    const [eax, eay] = MU_RIG_DEF.arm_lb.attach;
+    mats.arm_lb = matMul(mats.arm_ub, matTransRotScale(eax - upx, eay - upy, localLowerDeg));
+  }
+
+  function computeRigMatrices(rigDef, rootXY, scale, angles, isMu = false, explodeT = 0) {
+    const mats = {};
+    function build(name) {
+      if (mats[name]) return mats[name];
+      const d = rigDef[name];
+      const ang = angles[name] || 0;
+      let M;
+      if (!d.parent) {
+        M = matTransRotScale(rootXY[0], rootXY[1], ang, scale, scale);
+      } else {
+        const pM = build(d.parent);
+        const [ppx, ppy] = rigDef[d.parent].pivot;
+        const [ax, ay] = d.attach;
+        M = matMul(pM, matTransRotScale(ax - ppx, ay - ppy, ang));
+      }
+      mats[name] = M;
+      return M;
+    }
+    // Build primary chain first (for Mu, spear depends on arm_lf -> arm_uf -> torso)
+    Object.keys(rigDef).forEach(k => build(k));
+    if (isMu && explodeT < 0.001) {
+      solveMuBackArmIK(mats, scale, angles.torso || 0);
+    }
+    if (isMu && explodeT > 0.001) {
+      // Blend smoothly between assembled bone matrices and exploded knolling showcase layout!
+      const cx = W * 0.5, cy = H * 0.49;
+      const expScale = 0.37;
+      Object.keys(rigDef).forEach(k => {
+        const M0 = mats[k];
+        const [ox, oy, odeg] = MU_EXPLODE_OFFSETS[k];
+        const demoOsc = (angles["_exp_" + k] || 0) * explodeT;
+        const [px, py] = rigDef[k].pivot;
+        const imgW = (IMGS["mu_r_" + rigDef[k].part] || { naturalWidth: 200 }).naturalWidth;
+        const imgH = (IMGS["mu_r_" + rigDef[k].part] || { naturalHeight: 200 }).naturalHeight;
+        // Center exploded part around (cx + ox, cy + oy) while rotating around its true pinhole pivot!
+        const targetPivotX = cx + ox + (px - imgW * 0.5) * expScale;
+        const targetPivotY = cy + oy + (py - imgH * 0.5) * expScale;
+        const M1 = matTransRotScale(targetPivotX, targetPivotY, odeg + demoOsc, expScale, expScale);
+        mats[k] = M0.map((v, i) => lerp(v, M1[i], explodeT));
+      });
+    }
+    return mats;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. State: Oil Lamp Backlight, Puppets, Bamboo Control Rods, Sparks & Film
+  // ---------------------------------------------------------------------------
+  const state = {
+    mode: "interactive", // "interactive" | "film"
+    filmTime: 0,
+    filmDuration: 60.6,
+    armor: "red",        // "red" | "white"
+    armorWipe: 0,        // 0 = pure red, 1 = pure white (#E8ECEF), (0..1 = vertical laser scan wipe!)
+    shePresent: false,
+    sheSlide: 0,         // 0..1 entrance animation
+    autoLampTour: false,
+
+    // Warm Oil Lamp Point Light behind the translucent cotton screen
+    lamp: { x: W * 0.50, y: H * 0.50, intensity: 1.0, radius: 560, flicker: 0, showGizmo: false },
+
+    // Screen shake & hit flash
+    shake: 0,
+    shakeX: 0,
+    shakeY: 0,
+    sparks: [],
+    rings: [],
+    floatingMotes: Array.from({ length: 28 }, () => ({
+      x: 420 + Math.random() * 1080,
+      y: 160 + Math.random() * 720,
+      r: 1.2 + Math.random() * 2.4,
+      vy: -12 - Math.random() * 22,
+      phase: Math.random() * Math.PI * 2
+    })),
+
+    // Mu Guiying State
+    mu: {
+      x: 740, y: 545, baseY: 545, vy: 0,
+      scale: 0.42,
+      // Target controls driven by 3 bamboo control rods or action presets:
+      spearPitch: -24,   // deg (-65 upward sweep .. +25 low thrust)
+      thrustExt: 0.15,   // 0..1 arm extension forward
+      kickAmt: 0.0,      // 0..1 front leg high kick (up to -80 deg!)
+      torsoLean: 0.0,    // deg
+      // Spring-damper secondary motion for pheasant plumes, back flags, battle skirt
+      plumeAng: 0, plumeVel: 0,
+      flagAng: 0,  flagVel: 0,
+      skirtAng: 0, skirtVel: 0,
+      prevX: 740,  prevPitch: -24,
+      actionTimer: 0, actionName: ""
+    },
+
+    // Liao General State (9-bone articulated opponent!)
+    liao: {
+      x: 1190, y: 530, baseY: 530,
+      scale: 0.31,
+      slashPhase: 0,
+      guardAmt: 0,
+      hitStagger: 0,     // >0 when struck by Mu Guiying's spear or kick!
+      knockVelX: 0,
+      flagAng: 0, flagVel: 0,
+      aiMode: "duel",
+      visible: true,
+      alpha: 1.0
+    },
+
+    // 3 Bamboo Control Rods (draggable handles at bottom of shadow screen, cleanly above caption plaque!)
+    rods: [
+      { id: "body",  label: "身步签", color: "#e6b85c", x: 690, y: 805, targetBone: "torso" },
+      { id: "spear", label: "枪杆签", color: "#d93b2b", x: 855, y: 790, targetBone: "hand"  },
+      { id: "kick",  label: "飞踢签", color: "#3ba87a", x: 775, y: 825, targetBone: "foot"  }
+    ],
+    dragRod: null,
+    clashCooldown: 0,
+
+    // Virtual cursor for 40-60s hands-on demonstration in Director Film
+    vCursor: { visible: false, x: 960, y: 540, down: false, label: "" }
+  };
+
+  // Sync bamboo control rod handles when not actively dragged
+  function syncRodsFromMu() {
+    if (state.dragRod !== "body") {
+      state.rods[0].x = clamp(state.mu.x - 45, 510, 1080);
+      state.rods[0].y = clamp(state.mu.y + 260, 710, 845);
+    }
+    if (state.dragRod !== "spear") {
+      state.rods[1].x = clamp(state.mu.x + 95 + state.mu.thrustExt * 135, 560, 1220);
+      state.rods[1].y = clamp(800 + state.mu.spearPitch * 1.45, 685, 850);
+    }
+    if (state.dragRod !== "kick") {
+      state.rods[2].x = clamp(state.mu.x + 35 + state.mu.kickAmt * 95, 540, 1180);
+      state.rods[2].y = clamp(832 - state.mu.kickAmt * 125, 685, 855);
+    }
+  }
+
+  // Trigger preset martial moves
+  function triggerMove(name) {
+    state.mu.actionName = name;
+    state.mu.actionTimer = 0.58;
+  }
+
+  // Spawn fiery weapon-clash sparks & shockwave ring!
+  function spawnClashSparks(x, y, count = 26, intense = false) {
+    state.shake = Math.max(state.shake, intense ? 15 : 9);
+    state.rings.push({ x, y, r: 8, maxR: intense ? 135 : 90, alpha: 0.92 });
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (intense ? 180 : 110) + Math.random() * 340;
+      state.sparks.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 70,
+        life: 0.28 + Math.random() * 0.36,
+        maxLife: 0.64,
+        size: 2.2 + Math.random() * 3.8,
+        hue: Math.random() < 0.65 ? "#ffd966" : "#ff592b"
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Drawing Engine: Translucent Donkey-Skin + Subsurface Glow + Contact Shadow
+  // ---------------------------------------------------------------------------
+  function drawStageScreenBackground(nowSec, dimFactor = 1.0) {
+    // 1. Real carved rosewood, crimson silk curtains & coarse linen cloth from our NB3/Flow stage!
+    const bgImg = IMGS.stage_frame_16x9;
+    if (bgImg) {
+      ctx.drawImage(bgImg, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = "#170d07";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Optional ambient dimming during Capability 3 backlight showcase (soft radial mask, ZERO hard rectangle edges!)
+    if (dimFactor < 0.99) {
+      ctx.save();
+      ctx.fillStyle = `rgba(12, 6, 3, ${clamp(1 - dimFactor, 0, 0.65)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Dynamic warm oil-lamp radial backlight behind the coarse linen cloth (feathered smoothly to 0 at curtains!)
+    const lx = state.lamp.x;
+    const ly = state.lamp.y;
+    const flick = 1.0 + 0.028 * Math.sin(nowSec * 13.7) + 0.016 * Math.cos(nowSec * 23.1);
+    const rad = state.lamp.radius * flick;
+    const inten = state.lamp.intensity;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const grad = ctx.createRadialGradient(lx, ly, 8, lx, ly, rad * 1.15);
+    grad.addColorStop(0.0, `rgba(255, 232, 168, ${clamp(0.46 * inten, 0, 0.85)})`);
+    grad.addColorStop(0.38, `rgba(245, 186, 92, ${clamp(0.26 * inten, 0, 0.65)})`);
+    grad.addColorStop(0.75, `rgba(180, 110, 40, ${clamp(0.08 * inten, 0, 0.30)})`);
+    grad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(260, 40, 1400, 1000);
+
+    // Visible oil-lamp flame core behind cloth during Capability 3 & Lamp Tour
+    if (state.lamp.showGizmo) {
+      const lampGlow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 125);
+      lampGlow.addColorStop(0, "rgba(255, 252, 230, 0.92)");
+      lampGlow.addColorStop(0.35, "rgba(255, 195, 75, 0.55)");
+      lampGlow.addColorStop(1, "rgba(255, 150, 30, 0)");
+      ctx.fillStyle = lampGlow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 125, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Draw a single translucent donkey-hide part with:
+  // (1) directional soft shadow away from oil lamp, (2) colorful subsurface glow, (3) crisp carved leather body!
+  function drawTranslucentPart(imgKey, M, pivotXY, alpha = 1.0, glowBoost = 1.0) {
+    const img = IMGS[imgKey];
+    if (!img) return;
+    const [px, py] = pivotXY;
+    // Transform from part image top-left (0,0) -> world
+    const T = matMul(M, [1, 0, 0, 1, -px, -py]);
+    const worldCenter = matApply(M, 0, 0);
+
+    // Vector from behind-screen oil lamp to this part -> casts radial shadow & subsurface color transmission!
+    const dx = (worldCenter[0] - state.lamp.x) * 0.032;
+    const dy = (worldCenter[1] - state.lamp.y) * 0.032;
+    const distLamp = Math.hypot(worldCenter[0] - state.lamp.x, worldCenter[1] - state.lamp.y);
+    const proximity = clamp(1.22 - distLamp / 620, 0.28, 1.22) * state.lamp.intensity;
+
+    // Pass 1: Warm soft contact shadow on coarse cotton screen
+    const sh = SHADOW_CACHE[imgKey];
+    if (sh) {
+      ctx.save();
+      ctx.globalAlpha = 0.26 * alpha;
+      ctx.translate(dx * 0.9, dy * 0.9 + 3);
+      ctx.transform(T[0], T[1], T[2], T[3], T[4], T[5]);
+      ctx.drawImage(sh.canvas, -sh.pad, -sh.pad, img.naturalWidth + sh.pad * 2, img.naturalHeight + sh.pad * 2);
+      ctx.restore();
+    }
+
+    // Pass 2: Colorful subsurface donkey-hide transmission glow (colored light passing through dyed leather onto cloth!)
+    const gl = GLOW_CACHE[imgKey];
+    if (gl) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = clamp(0.42 * proximity * glowBoost * alpha, 0, 0.88);
+      ctx.translate(dx * 0.45, dy * 0.45);
+      ctx.transform(T[0], T[1], T[2], T[3], T[4], T[5]);
+      ctx.drawImage(gl.canvas, -gl.pad, -gl.pad, img.naturalWidth + gl.pad * 2, img.naturalHeight + gl.pad * 2);
+      ctx.restore();
+    }
+
+    // Pass 3: Crisp knife-carved translucent donkey-skin puppet body
+    ctx.save();
+    ctx.globalAlpha = 0.93 * alpha;
+    ctx.transform(T[0], T[1], T[2], T[3], T[4], T[5]);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  // Render full Mu Guiying rig (supports instant Red/White armor OR smooth laser-scan wipe between Red & #E8ECEF White!)
+  function drawMuGuiyingRig(mats, explodeT = 0, glowBoost = 1.0, highlightJoints = 0) {
+    const drawWithPrefix = (prefix) => {
+      for (const bone of MU_Z_ORDER) {
+        const d = MU_RIG_DEF[bone];
+        drawTranslucentPart(prefix + d.part, mats[bone], d.pivot, 1.0, glowBoost);
+      }
+    };
+
+    if (state.armorWipe <= 0.001) {
+      drawWithPrefix("mu_r_");
+    } else if (state.armorWipe >= 0.999) {
+      drawWithPrefix("mu_w_");
+    } else {
+      // Smooth vertical scan-beam wipe transforming Red Armor -> #E8ECEF Silver-White Armor!
+      const wipeX = lerp(state.mu.x - 210, state.mu.x + 380, state.armorWipe);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, wipeX, H); ctx.clip();
+      drawWithPrefix("mu_w_");
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(wipeX, 0, W - wipeX, H); ctx.clip();
+      drawWithPrefix("mu_r_");
+      ctx.restore();
+
+      // Glowing silver-gold scan line
+      const sg = ctx.createLinearGradient(wipeX - 24, 0, wipeX + 24, 0);
+      sg.addColorStop(0, "rgba(232,236,239,0)");
+      sg.addColorStop(0.5, "rgba(255,248,220,0.95)");
+      sg.addColorStop(1, "rgba(232,236,239,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(wipeX - 24, 175, 48, 690);
+    }
+
+    // Highlight reconstructed rounded pivot overlap tabs & pinholes during Capability 2 reveal!
+    if (highlightJoints > 0.01) {
+      const jointBones = ["head","torso","arm_uf","arm_lf","arm_ub","arm_lb","leg_f","leg_b"];
+      ctx.save();
+      jointBones.forEach((b, idx) => {
+        const pt = matApply(mats[b], 0, 0);
+        const pulse = 1 + 0.22 * Math.sin(simNowSec * 8.0 + idx);
+        ctx.strokeStyle = `rgba(255, 215, 90, ${0.9 * highlightJoints})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 16 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(205, 42, 28, ${0.85 * highlightJoints})`;
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
+
+  function drawLiaoGeneralRig(mats, alpha = 1.0, glowBoost = 1.0) {
+    if (alpha <= 0.01) return;
+    for (const bone of LIAO_Z_ORDER) {
+      const d = LIAO_RIG_DEF[bone];
+      drawTranslucentPart("liao_" + d.part, mats[bone], d.pivot, alpha, glowBoost);
+    }
+  }
+
+  function drawSheTaijun(nowSec) {
+    if (state.sheSlide <= 0.01) return;
+    const img = IMGS.she_taijun;
+    if (!img) return;
+    const ease = smoothstep(0, 1, state.sheSlide);
+    const sx = lerp(320, 525, ease);
+    const sy = 535 + Math.sin(nowSec * 2.2) * 3;
+    const sc = 0.51;
+    const bobDeg = Math.sin(nowSec * 1.8) * 1.3;
+    const M = matTransRotScale(sx, sy, bobDeg, sc, sc);
+    drawTranslucentPart("she_taijun", M, [img.naturalWidth * 0.5, img.naturalHeight * 0.52], ease, 1.08);
+  }
+
+  // Draw traditional bamboo control rods attached from bottom to Mu Guiying's joints!
+  function drawBambooControlRods(muMats, opacity = 1.0) {
+    if (opacity <= 0.01) return;
+    const anchors = {
+      body:  matApply(muMats.torso, 0, -90),
+      spear: matApply(muMats.arm_lf, 285, 12),
+      kick:  matApply(muMats.leg_f, 15, 430)
+    };
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    state.rods.forEach((rod) => {
+      const anch = anchors[rod.id];
+      // Fine dark ox-hide thread + translucent bamboo stick shadow
+      ctx.strokeStyle = "rgba(45, 26, 12, 0.55)";
+      ctx.lineWidth = 5.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(anch[0], anch[1]);
+      ctx.lineTo(rod.x, rod.y);
+      ctx.lineTo(rod.x + (rod.x - anch[0]) * 0.22, H + 20);
+      ctx.stroke();
+
+      // Warm bamboo highlight core
+      ctx.strokeStyle = "rgba(196, 148, 76, 0.72)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(anch[0], anch[1]);
+      ctx.lineTo(rod.x, rod.y);
+      ctx.lineTo(rod.x + (rod.x - anch[0]) * 0.22, H + 20);
+      ctx.stroke();
+
+      // Pin joint knot on puppet
+      ctx.fillStyle = "#3a1d0d";
+      ctx.beginPath(); ctx.arc(anch[0], anch[1], 4.5, 0, Math.PI * 2); ctx.fill();
+
+      // Interactive lacquered bamboo grip handle
+      const isHot = state.dragRod === rod.id;
+      ctx.fillStyle = isHot ? "#fff2cc" : "#21120a";
+      ctx.strokeStyle = rod.color;
+      ctx.lineWidth = isHot ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.arc(rod.x, rod.y, isHot ? 20 : 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = rod.color;
+      ctx.beginPath();
+      ctx.arc(rod.x, rod.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rod label pill
+      ctx.font = "600 13px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(20, 12, 7, 0.82)";
+      ctx.beginPath();
+      ctx.roundRect(rod.x - 28, rod.y + 21, 56, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = "#ffe9b5";
+      ctx.fillText(rod.label, rod.x, rod.y + 35);
+    });
+    ctx.restore();
+  }
+
+  // Draw Chinese Classical Subtitle Banner (strictly centered within 940px safe width for 16:9, or deferred to bottom pedestal in 9:16!)
+  function drawClassicalCaption(tag, title, sub, alpha = 1.0) {
+    if (alpha <= 0.01) return;
+    if (isPortrait) {
+      queuedCaption = { tag, title, sub, alpha };
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const bw = 916, bh = sub ? 86 : 64;
+    const bx = (W - bw) * 0.5, by = 924;
+
+    // Lacquer scroll plaque
+    const g = ctx.createLinearGradient(bx, by, bx, by + bh);
+    g.addColorStop(0, "rgba(24, 13, 8, 0.92)");
+    g.addColorStop(1, "rgba(14, 7, 4, 0.96)");
+    ctx.fillStyle = g;
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.78)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Vermilion capability tag pill
+    if (tag) {
+      ctx.fillStyle = "#b5281c";
+      ctx.beginPath();
+      ctx.roundRect(bx + 18, by + 13, 172, 26, 5);
+      ctx.fill();
+      ctx.fillStyle = "#fff5e0";
+      ctx.font = "600 15px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillText(tag, bx + 104, by + 31, 160);
+    }
+
+    // Main title
+    ctx.fillStyle = "#ffe39e";
+    ctx.font = "600 23px 'STKaiti','KaiTi',serif";
+    ctx.textAlign = tag ? "left" : "center";
+    ctx.fillText(title, tag ? (bx + 204) : (W * 0.5), by + 34, tag ? (bw - 222) : (bw - 40));
+
+    if (sub) {
+      ctx.fillStyle = "rgba(245, 235, 214, 0.88)";
+      ctx.font = "17px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillText(sub, W * 0.5, by + 67, bw - 40);
+    }
+    ctx.restore();
+  }
+
+  // Magnifying Loupe for Capability 1 (2K hollow filigree closeup!)
+  function drawFiligreeMagnifier(cx, cy, zoom = 2.35, radius = 148, label = "", alpha = 1.0) {
+    const img = IMGS.mu_red_full;
+    if (!img || alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Full static Mu Guiying centered at (W*0.5, H*0.50) at scale 0.61
+    const baseSc = 0.61;
+    const drawW = img.naturalWidth * baseSc;
+    const drawH = img.naturalHeight * baseSc;
+    const ox = W * 0.5 - drawW * 0.5;
+    const oy = H * 0.50 - drawH * 0.5;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Warm bright oil-lamp cloth inside loupe so hollow cutouts glow vividly!
+    const lg = ctx.createRadialGradient(cx, cy, 8, cx, cy, radius);
+    lg.addColorStop(0, "#fff8e2");
+    lg.addColorStop(1, "#e5c88e");
+    ctx.fillStyle = lg;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+    const srcX = (cx - ox) / baseSc;
+    const srcY = (cy - oy) / baseSc;
+    const zSc = baseSc * zoom;
+    ctx.drawImage(img, cx - srcX * zSc, cy - srcY * zSc, img.naturalWidth * zSc, img.naturalHeight * zSc);
+    ctx.restore();
+
+    // Ornate gilded brass loupe ring
+    ctx.strokeStyle = "#ffd678";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#5c2410";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (label) {
+      ctx.fillStyle = "rgba(22, 12, 6, 0.90)";
+      ctx.strokeStyle = "#ffd678";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 122, cy + radius + 10, 244, 32, 16);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffe7ad";
+      ctx.font = "600 16px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, cx, cy + radius + 31);
+    }
+    ctx.restore();
+  }
+
+  // Draw raw NB3 reference picture-in-picture card (keeps portrait-safe center-left placement x >= 445!)
+  function drawRawPiPCard(rawKey, caption, x, y, w, h, alpha = 1.0) {
+    const im = IMGS[rawKey];
+    if (!im || alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(18, 10, 6, 0.90)";
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.78)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h + 32, 8);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(x + 6, y + 6, w - 12, h - 8, 5);
+    ctx.fill();
+
+    const sc = Math.min((w - 18) / im.naturalWidth, (h - 14) / im.naturalHeight);
+    const dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+    ctx.drawImage(im, x + (w - dw) * 0.5, y + 6 + (h - 8 - dh) * 0.5, dw, dh);
+
+    ctx.fillStyle = "#ffe4a3";
+    ctx.font = "600 13.5px 'STKaiti','KaiTi',serif";
+    ctx.textAlign = "center";
+    ctx.fillText(caption, x + w * 0.5, y + h + 21);
+    ctx.restore();
+  }
+
+  // Draw ornate Chinese gilded/vermilion concentric breathing indicator ring for 40-60s hands-on manipulation showcase (ZERO pointer arrows!)
+  function drawVirtualCursor(nowSec = simNowSec) {
+    if (!state.vCursor.visible) return;
+    const { x, y, down, label } = state.vCursor;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 1. Soft warm golden radial halo
+    const haloR = down ? 54 : 40;
+    const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, haloR);
+    halo.addColorStop(0.0, down ? "rgba(255, 230, 145, 0.48)" : "rgba(255, 220, 130, 0.28)");
+    halo.addColorStop(0.55, down ? "rgba(216, 58, 36, 0.24)" : "rgba(230, 184, 92, 0.12)");
+    halo.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Dual expanding touch-press ripple rings when dragging bamboo control rod
+    if (down) {
+      for (let i = 0; i < 2; i++) {
+        const phase = (nowSec * 1.65 + i * 0.5) % 1.0;
+        const ripR = 18 + phase * 34;
+        const ripA = (1.0 - phase) * 0.78;
+        ctx.strokeStyle = i === 0
+          ? `rgba(255, 217, 125, ${ripA})`
+          : `rgba(217, 59, 43, ${ripA * 0.85})`;
+        ctx.lineWidth = 2.4 * (1.0 - phase * 0.45);
+        ctx.beginPath();
+        ctx.arc(0, 0, ripR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // 3. Outer gilded breathing ring with dark lacquer contrast rim
+    const outerR = (down ? 23.5 : 25.5) + 2.2 * Math.sin(nowSec * 6.2);
+    ctx.strokeStyle = "rgba(20, 10, 5, 0.72)";
+    ctx.lineWidth = 5.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffd97d";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4. Four symmetrical tiny round gold pearls orbiting gently on the outer ring
+    const orbitAng = nowSec * 1.35;
+    ctx.fillStyle = "#fff4cc";
+    ctx.strokeStyle = "#8c2318";
+    ctx.lineWidth = 1.1;
+    for (let k = 0; k < 4; k++) {
+      const a = orbitAng + k * (Math.PI * 0.5);
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * outerR, Math.sin(a) * outerR, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 5. Inner vermilion lacquer concentric ring
+    const innerR = (down ? 12.5 : 14.0) - 1.0 * Math.sin(nowSec * 6.2);
+    ctx.strokeStyle = "rgba(202, 44, 30, 0.95)";
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 6. Radiant golden-ivory center core dot
+    const coreR = down ? 6.2 : 5.0;
+    ctx.fillStyle = "#fff8e6";
+    ctx.strokeStyle = "#e6b85c";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 7. Bamboo-rod action capsule label plaque beside the concentric ring
+    if (label) {
+      const pillW = 200, pillH = 32;
+      const placeLeft = (x + 44 + pillW > 1475);
+      const pillX = placeLeft ? (-44 - pillW) : 44;
+      const pillY = -16;
+      ctx.fillStyle = "rgba(180, 38, 26, 0.94)";
+      ctx.strokeStyle = "#ffd97d";
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff6e3";
+      ctx.font = "600 15px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, pillX + pillW * 0.5, pillY + 21, pillW - 20);
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Physics, Combat Collision & 60-Second Director Timeline Script
+  // ---------------------------------------------------------------------------
+  function buildMuPoseAngles(nowSec) {
+    const m = state.mu;
+    const walkWave = Math.sin(nowSec * 5.2) * 5;
+    // Map spearPitch (-60..+25) & thrustExt (0..1) to natural arm FK angles
+    const uf = lerp(112, 54, m.thrustExt) + m.spearPitch * 0.45;
+    const lf = lerp(-86, -42, m.thrustExt) + m.spearPitch * 0.25;
+    const sp = m.spearPitch - (uf + lf) + (m.torsoLean * 0.3);
+
+    return {
+      torso:  m.torsoLean,
+      head:  -m.torsoLean * 0.55 + Math.sin(nowSec * 2.4) * 1.8,
+      plumes: m.plumeAng,
+      flags:  m.flagAng,
+      skirt:  m.skirtAng - m.kickAmt * 10,
+      leg_f: -10 - m.kickAmt * 72 + walkWave * (1 - m.kickAmt),
+      leg_b:  12 + m.kickAmt * 14 - walkWave * (1 - m.kickAmt),
+      arm_uf: uf,
+      arm_lf: lf,
+      arm_ub: 28,
+      arm_lb: -40,
+      spear:  sp
+    };
+  }
+
+  function buildLiaoPoseAngles(nowSec) {
+    const l = state.liao;
+    const slash = Math.sin(l.slashPhase);
+    const stag = l.hitStagger;
+    return {
+      torso:  5 + slash * 8 + stag * 20,
+      head:  -4 - stag * 12,
+      flags:  l.flagAng + stag * 22,
+      skirt:  3 + stag * 8,
+      leg_f:  16 - slash * 12 + stag * 18,
+      leg_b: -14 + slash * 10 - stag * 10,
+      arm_u:  22 + slash * 38 - l.guardAmt * 28 - stag * 25,
+      arm_l:  18 + slash * 24 + l.guardAmt * 32,
+      blade:  10 + slash * 22 - l.guardAmt * 25 + stag * 18
+    };
+  }
+
+  function updateSecondarySprings(dt) {
+    const m = state.mu;
+    const vx = (m.x - m.prevX) / Math.max(dt, 0.001);
+    const vPitch = (m.spearPitch - m.prevPitch) / Math.max(dt, 0.001);
+    m.prevX = m.x;
+    m.prevPitch = m.spearPitch;
+
+    // Plumes spring-damper
+    const targetPlume = clamp(-vx * 0.035 + vPitch * 0.025, -24, 24);
+    m.plumeVel += (targetPlume - m.plumeAng) * 110 * dt;
+    m.plumeVel *= Math.exp(-6.5 * dt);
+    m.plumeAng += m.plumeVel * dt;
+
+    // Back flags spring-damper
+    const targetFlag = clamp(-vx * 0.028 - m.torsoLean * 0.7, -22, 22);
+    m.flagVel += (targetFlag - m.flagAng) * 85 * dt;
+    m.flagVel *= Math.exp(-5.8 * dt);
+    m.flagAng += m.flagVel * dt;
+
+    // Skirt pendulum
+    const targetSkirt = clamp(-vx * 0.02, -14, 14);
+    m.skirtVel += (targetSkirt - m.skirtAng) * 95 * dt;
+    m.skirtVel *= Math.exp(-7.0 * dt);
+    m.skirtAng += m.skirtVel * dt;
+
+    // Liao flags spring
+    const l = state.liao;
+    l.flagVel += ((l.knockVelX * 0.04) - l.flagAng) * 80 * dt;
+    l.flagVel *= Math.exp(-6.0 * dt);
+    l.flagAng += l.flagVel * dt;
+  }
+
+  function updateCombatAndParticles(dt, muMats, liaoMats, allowAutoClash = true) {
+    if (state.clashCooldown > 0) state.clashCooldown -= dt;
+    if (state.liao.hitStagger > 0) state.liao.hitStagger = Math.max(0, state.liao.hitStagger - dt * 2.4);
+
+    if (Math.abs(state.liao.knockVelX) > 1) {
+      state.liao.x = clamp(state.liao.x + state.liao.knockVelX * dt, 930, 1340);
+      state.liao.knockVelX *= Math.exp(-7 * dt);
+    }
+
+    if (allowAutoClash && state.liao.visible && state.liao.alpha > 0.6) {
+      // Spear tip in world coordinates: spear image is 1232x168, pivot at (340,86), tip at (1205, 86) -> dx = +865
+      const spearTip = matApply(muMats.spear, 855, 0);
+      const kickFoot = matApply(muMats.leg_f, 55, 490);
+      // Liao blade center & Liao chest in world coordinates:
+      // Blade image 863x204, pivot at (645,148), blade edge around (190, 120) -> dx = -455
+      const bladeEdge = matApply(liaoMats.blade, -420, -25);
+      const liaoChest = matApply(liaoMats.torso, -20, -180);
+
+      const dWeapon = Math.hypot(spearTip[0] - bladeEdge[0], spearTip[1] - bladeEdge[1]);
+      const dBody   = Math.hypot(spearTip[0] - liaoChest[0], spearTip[1] - liaoChest[1]);
+      const dKick   = Math.hypot(kickFoot[0] - liaoChest[0], kickFoot[1] - liaoChest[1]);
+
+      if (state.clashCooldown <= 0) {
+        if (dWeapon < 92) {
+          spawnClashSparks((spearTip[0] + bladeEdge[0]) * 0.5, (spearTip[1] + bladeEdge[1]) * 0.5, 28, false);
+          state.liao.guardAmt = 0.8;
+          state.liao.knockVelX = 150;
+          state.clashCooldown = 0.34;
+        } else if (dBody < 95 && state.mu.thrustExt > 0.45) {
+          spawnClashSparks(spearTip[0], spearTip[1], 36, true);
+          state.liao.hitStagger = 1.0;
+          state.liao.knockVelX = 290;
+          state.clashCooldown = 0.42;
+        } else if (dKick < 108 && state.mu.kickAmt > 0.52) {
+          spawnClashSparks(kickFoot[0], kickFoot[1], 38, true);
+          state.liao.hitStagger = 1.15;
+          state.liao.knockVelX = 340;
+          state.clashCooldown = 0.45;
+        }
+      }
+    }
+    state.liao.guardAmt = Math.max(0, state.liao.guardAmt - dt * 2.5);
+
+    // Update screen shake
+    if (state.shake > 0.2) {
+      state.shakeX = (Math.random() - 0.5) * state.shake * 1.4;
+      state.shakeY = (Math.random() - 0.5) * state.shake * 1.4;
+      state.shake *= Math.exp(-14 * dt);
+    } else {
+      state.shake = 0; state.shakeX = 0; state.shakeY = 0;
+    }
+
+    // Update sparks
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const p = state.sparks[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 680 * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.sparks.splice(i, 1);
+    }
+    for (let i = state.rings.length - 1; i >= 0; i--) {
+      const r = state.rings[i];
+      r.r += (r.maxR - r.r) * 10 * dt;
+      r.alpha -= dt * 2.4;
+      if (r.alpha <= 0) state.rings.splice(i, 1);
+    }
+  }
+
+  function drawSparksAndMotes(nowSec) {
+    // Warm ambient oil-lamp dust motes
+    ctx.save();
+    state.floatingMotes.forEach(m => {
+      const a = 0.18 + 0.14 * Math.sin(nowSec * 2 + m.phase);
+      ctx.fillStyle = `rgba(255, 224, 150, ${a})`;
+      ctx.beginPath();
+      ctx.arc(m.x + Math.sin(nowSec + m.phase) * 12, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Shockwave rings
+    state.rings.forEach(r => {
+      ctx.strokeStyle = `rgba(255, 220, 120, ${clamp(r.alpha, 0, 1)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Fiery weapon-clash sparks
+    ctx.globalCompositeOperation = "lighter";
+    state.sparks.forEach(p => {
+      const a = clamp(p.life / p.maxLife, 0, 1);
+      ctx.strokeStyle = p.hue;
+      ctx.lineWidth = p.size * a;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.028, p.y - p.vy * 0.028);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Master 60-Second Director Film Choreography (0-5s Hook | 5-40s 5 Capabilities | 40-60s Live Control & Finale)
+  // ---------------------------------------------------------------------------
+  // Live 60fps Canvas stream recorder (activated when ?autoplay=1&record=1)
+  let mediaRecorder = null;
+  let recordedChunks = [];
+
+  function maybeStartCanvasRecorder() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("record") !== "1" || mediaRecorder) return;
+    try {
+      const stream = canvas.captureStream(60);
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+        ? "video/webm;codecs=vp9"
+        : "video/webm;codecs=vp8";
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 20000000 });
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "case6_live_60fps.webm";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        document.title = "RECORDING_SAVED_DONE";
+      };
+      mediaRecorder.start(250);
+    } catch (err) {
+      console.error("Recorder init error:", err);
+    }
+  }
+
+  function maybeStopCanvasRecorder() {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      mediaRecorder.stop();
+      mediaRecorder = null;
+    }
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const isHeadless = urlParams.get("headless") === "1" || urlParams.get("headlessStep") === "1";
+
+  function startDirectorFilm() {
+    state.mode = "film";
+    state.filmTime = 0;
+    state.sparks.length = 0;
+    state.rings.length = 0;
+    document.body.classList.add("film-playing");
+    if (introVid.src) {
+      introVid.currentTime = 0;
+      if (isHeadless) {
+        introVid.pause();
+      } else {
+        introVid.play().catch(() => {});
+      }
+    }
+    if (!isHeadless) {
+      maybeStartCanvasRecorder();
+    }
+  }
+
+  function stopDirectorFilmToInteractive() {
+    maybeStopCanvasRecorder();
+    state.mode = "interactive";
+    introVid.pause();
+    state.vCursor.visible = false;
+    state.lamp.showGizmo = false;
+    state.lamp.x = W * 0.5; state.lamp.y = H * 0.5; state.lamp.intensity = 1.0;
+    state.liao.visible = true; state.liao.alpha = 1.0; state.liao.x = 1160;
+    state.mu.x = 760; state.mu.y = state.mu.baseY;
+    state.armorWipe = state.armor === "white" ? 1 : 0;
+    document.body.classList.remove("film-playing");
+  }
+
+  function drawCanvasCornerAttribution() {
+    if (isPortrait) return; // Rendered natively inside the top theater header in 9:16 portrait mode
+    ctx.save();
+    const bx = 1265, by = 52, bw = 195, bh = 28;
+    ctx.fillStyle = "rgba(18, 10, 6, 0.76)";
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.48)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(248, 228, 184, 0.92)";
+    ctx.font = "13.5px 'STKaiti','KaiTi',serif";
+    ctx.textAlign = "center";
+    ctx.fillText("素材由 Nano Banana 3 生成", bx + bw * 0.5, by + 19);
+    ctx.restore();
+  }
+
+  function drawOpeningVideoOverlay(t) {
+    if (t >= 2.35 || !introVid || introVid.readyState < 2) return;
+    const alpha = t < 1.95 ? 1.0 : clamp(1 - (t - 1.95) / 0.40, 0, 1);
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(introVid, 0, 0, W, H);
+    ctx.restore();
+  }
+
+  function renderDirectorFilmFrame(t, dt, nowSec) {
+    // Default resets per phase
+    state.vCursor.visible = false;
+    state.lamp.showGizmo = false;
+    let dimBg = 1.0;
+    let explodeT = 0;
+    let highlightJoints = 0;
+    let glowBoost = 1.0;
+    let showRodsOpacity = 0;
+
+    // =========================================================================
+    // PHASE 1 (0.0s - 5.0s): HIGH-ENERGY HOOK (Curtain opens -> Fierce Clash & Kick!)
+    // =========================================================================
+    if (t < 5.0) {
+      state.armorWipe = 0;
+      state.sheSlide = 0;
+      state.liao.visible = true;
+      state.liao.alpha = smoothstep(1.85, 2.25, t);
+      state.lamp.x = W * 0.50; state.lamp.y = H * 0.49; state.lamp.intensity = 1.08;
+
+      if (t < 2.9) {
+        const p = smoothstep(1.9, 2.8, t);
+        state.mu.x = lerp(630, 815, p);
+        state.liao.x = lerp(1300, 1085, p);
+        state.mu.thrustExt = lerp(0.2, 0.88, p);
+        state.mu.spearPitch = lerp(-30, -14, p);
+        state.mu.kickAmt = 0;
+        state.mu.torsoLean = -8 * p;
+        state.liao.slashPhase = p * 2.2;
+      } else if (t < 3.9) {
+        const p = (t - 2.9) / 1.0;
+        state.mu.x = 825;
+        state.mu.spearPitch = lerp(-14, -44, Math.sin(p * Math.PI));
+        state.mu.thrustExt = 0.75;
+        state.liao.slashPhase = 2.2 + p * 3.5;
+      } else {
+        const p = smoothstep(3.9, 4.45, t);
+        state.mu.x = lerp(825, 865, p);
+        state.mu.kickAmt = Math.sin(clamp((t - 3.9) / 0.95, 0, 1) * Math.PI) * 0.96;
+        state.mu.thrustExt = 0.92;
+        state.mu.spearPitch = -8;
+        state.mu.torsoLean = -12;
+      }
+
+      updateSecondarySprings(dt);
+      const muMats = computeRigMatrices(MU_RIG_DEF, [state.mu.x, state.mu.y], state.mu.scale, buildMuPoseAngles(nowSec), true, 0);
+      const liaoMats = computeRigMatrices(LIAO_RIG_DEF, [state.liao.x, state.liao.y], state.liao.scale, buildLiaoPoseAngles(nowSec), false, 0);
+      updateCombatAndParticles(dt, muMats, liaoMats, t > 2.45);
+
+      ctx.save();
+      ctx.translate(state.shakeX, state.shakeY);
+      drawStageScreenBackground(nowSec, 1.0);
+      if (t > 1.85) {
+        drawLiaoGeneralRig(liaoMats, state.liao.alpha, 1.1);
+        drawMuGuiyingRig(muMats, 0, 1.1, 0);
+      }
+      drawSparksAndMotes(nowSec);
+      ctx.restore();
+      drawOpeningVideoOverlay(t);
+
+      if (t > 2.2) {
+        drawClassicalCaption("压轴实机骨骼戏", "杨家将皮影戏《穆桂英挂帅》— 零件全由 NB3 生成", "12 独立透明骨骼零件 + 真实竹签 IK/FK 驱动对打", smoothstep(2.2, 2.6, t) * (1 - smoothstep(4.6, 4.98, t)));
+      }
+      return;
+    }
+
+    // =========================================================================
+    // PHASE 2.1 (5.0s - 12.0s): CAPABILITY 1 — 1-Prompt Intricate Hollow Filigree Details
+    // =========================================================================
+    if (t < 12.0) {
+      drawStageScreenBackground(nowSec, 0.98);
+      const img = IMGS.mu_red_full;
+      const rawImg = IMGS.raw_mu_red;
+      const fadeIn = smoothstep(5.0, 5.6, t);
+
+      // First 1.6s show raw white-card NB3 generation morphing cleanly into translucent puppet on cloth!
+      const rawCardBlend = 1 - smoothstep(6.2, 7.0, t);
+      if (rawImg && rawCardBlend > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = fadeIn * rawCardBlend;
+        const cw = 820, ch = 461;
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = "#e6b85c";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect((W - cw)*0.5, H*0.50 - ch*0.5, cw, ch, 12); ctx.fill(); ctx.stroke();
+        ctx.drawImage(rawImg, (W - cw)*0.5 + 8, H*0.50 - ch*0.5 + 8, cw - 16, ch - 16);
+        ctx.restore();
+      }
+
+      if (img) {
+        const baseSc = 0.61;
+        const dw = img.naturalWidth * baseSc, dh = img.naturalHeight * baseSc;
+        ctx.save();
+        ctx.globalAlpha = fadeIn * smoothstep(6.0, 6.8, t);
+        ctx.drawImage(img, W * 0.5 - dw * 0.5, H * 0.50 - dh * 0.5, dw, dh);
+        ctx.restore();
+      }
+
+      // Raw NB3 PiP reference badge inside portrait-safe zone
+      drawRawPiPCard("raw_mu_red", "Flow NB3 2K 直出原图", 455, 165, 225, 132, smoothstep(6.8, 7.3, t) * (1 - smoothstep(11.5, 11.95, t)));
+
+      // Animated 2.4x Optical Magnifier touring Phoenix Crown -> Dragon Back Flags -> Scale Armor Filigree!
+      if (t >= 6.8) {
+        const u = clamp((t - 6.8) / 4.8, 0, 1);
+        let lx, ly, ltxt;
+        if (u < 0.36) {
+          const k = smoothstep(0, 0.36, u);
+          lx = lerp(935, 955, k); ly = lerp(295, 320, k);
+          ltxt = "2.4× 放大：点翠凤冠镂空刀工";
+        } else if (u < 0.70) {
+          const k = smoothstep(0.36, 0.70, u);
+          lx = lerp(955, 815, k); ly = lerp(320, 415, k);
+          ltxt = "2.4× 放大：四面盘龙靠旗阴刻纹";
+        } else {
+          const k = smoothstep(0.70, 1.0, u);
+          lx = lerp(815, 935, k); ly = lerp(415, 535, k);
+          ltxt = "2.4× 放大：锁子鱼鳞红甲与战裙";
+        }
+        drawFiligreeMagnifier(lx, ly, 2.45, 146, ltxt, smoothstep(6.8, 7.2, t) * (1 - smoothstep(11.55, 11.95, t)));
+      }
+
+      drawClassicalCaption(
+        "NB3 能力一 · 细节",
+        "一句话生成传统手工刀刻镂空皮影（2K 原生高清）",
+        "凤冠、雉鸡翎、四面盘龙靠旗与锁子甲阳刻/阴刻镂空花纹纤毫毕现",
+        fadeIn * (1 - smoothstep(11.6, 11.98, t))
+      );
+      return;
+    }
+
+    // =========================================================================
+    // PHASE 2.2 (12.0s - 20.0s): CAPABILITY 2 — Explode into 12 Transparent Parts & Pivot Overlap Completion
+    // =========================================================================
+    if (t < 20.0) {
+      drawStageScreenBackground(nowSec, 0.95);
+      // 12.0 -> 13.3: Dramatic radial explosion from assembled puppet into 12 separated parts!
+      // 13.3 -> 18.2: Hold exploded 12 parts, pulse golden rings on rounded pivot overlap tabs & oscillate limbs!
+      // 18.2 -> 19.8: Snap smoothly back together into living 12-bone articulated Mu Guiying!
+      if (t < 13.3) {
+        explodeT = smoothstep(12.15, 13.25, t);
+      } else if (t < 18.2) {
+        explodeT = 1.0;
+      } else {
+        explodeT = 1.0 - smoothstep(18.2, 19.65, t);
+      }
+      highlightJoints = smoothstep(13.1, 13.6, t) * (1 - smoothstep(18.0, 18.5, t));
+
+      state.armorWipe = 0;
+      state.mu.x = W * 0.50 - 35; state.mu.y = 545;
+      state.mu.spearPitch = -24; state.mu.thrustExt = 0.2; state.mu.kickAmt = 0; state.mu.torsoLean = 0;
+
+      const pose = buildMuPoseAngles(nowSec);
+      // Gentle limb rotation while exploded to prove reconstructed pivot tabs have zero missing pixels!
+      const osc = Math.sin((t - 13.0) * 3.6) * 24;
+      pose._exp_arm_uf = osc;
+      pose._exp_arm_lf = -osc * 1.1;
+      pose._exp_arm_ub = -osc * 0.9;
+      pose._exp_leg_f  = osc * 0.8;
+      pose._exp_head   = Math.sin((t - 13.0) * 2.4) * 10;
+
+      const muMats = computeRigMatrices(MU_RIG_DEF, [state.mu.x, state.mu.y], 0.43, pose, true, explodeT);
+      drawMuGuiyingRig(muMats, explodeT, 1.05, highlightJoints);
+
+      // Show part count badge at top center during exploded state
+      if (highlightJoints > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = highlightJoints;
+        ctx.fillStyle = "rgba(22, 12, 6, 0.88)";
+        ctx.strokeStyle = "#ffd678";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(W*0.5 - 275, 148, 550, 42, 21); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffe5a3";
+        ctx.font = "600 18px 'STKaiti','KaiTi',serif";
+        ctx.textAlign = "center";
+        ctx.fillText("✦ 12 个独立透明关节零件 · 金圈处已自动补全圆润叠压轴位与铆钉孔 ✦", W * 0.5, 175);
+        ctx.restore();
+      }
+
+      drawClassicalCaption(
+        "NB3 能力二 · 拆层补全",
+        "拆解 12 个独立透明骨骼零件，自动补全遮挡与圆润关节叠压位",
+        "被遮挡的后臂、通长红缨长枪与髋部轴头完整重建，大角度旋转绝不断肢露缝",
+        smoothstep(12.05, 12.45, t) * (1 - smoothstep(19.6, 19.98, t))
+      );
+      return;
+    }
+
+    // =========================================================================
+    // PHASE 2.3 (20.0s - 26.5s): CAPABILITY 3 — Translucent Donkey-Skin Backlight & Subsurface Glow
+    // =========================================================================
+    if (t < 26.5) {
+      const u = (t - 20.0) / 6.5;
+      dimBg = 0.76; // Dim ambient room slightly so warm oil-lamp backlight transmission shines dramatically!
+      state.lamp.showGizmo = true;
+      state.lamp.x = W * 0.50 + Math.sin(u * Math.PI * 2) * 255;
+      state.lamp.y = H * 0.48 + Math.cos(u * Math.PI * 2) * 115;
+      state.lamp.intensity = 1.24;
+      glowBoost = 1.65;
+
+      state.mu.x = W * 0.50 - 30; state.mu.y = 545;
+      state.mu.spearPitch = -22 + Math.sin(u * Math.PI * 2) * 12;
+      state.mu.thrustExt = 0.35;
+      state.mu.kickAmt = 0.15 + 0.15 * Math.sin(u * Math.PI * 2);
+      updateSecondarySprings(dt);
+
+      drawStageScreenBackground(nowSec, dimBg);
+      const muMats = computeRigMatrices(MU_RIG_DEF, [state.mu.x, state.mu.y], 0.44, buildMuPoseAngles(nowSec), true, 0);
+      drawMuGuiyingRig(muMats, 0, glowBoost, 0);
+      drawSparksAndMotes(nowSec);
+
+      drawClassicalCaption(
+        "NB3 能力三 · 半透明光影",
+        "保留染色熟驴皮半透明胶片质感，背光油灯实时投出彩色光晕",
+        "外部与镂空孔洞真透明，暖光油灯在幕后游走时产生逼真的次表面透射光与虚实影",
+        smoothstep(20.05, 20.45, t) * (1 - smoothstep(26.1, 26.48, t))
+      );
+      return;
+    }
+
+    // =========================================================================
+    // PHASE 2.4 (26.5s - 34.0s): CAPABILITY 4 — Exact Hex #E8ECEF White Armor Edit & Multi-Character Consistency
+    // =========================================================================
+    if (t < 34.0) {
+      state.lamp.x = W * 0.50; state.lamp.y = H * 0.49; state.lamp.intensity = 1.06;
+      drawStageScreenBackground(nowSec, 0.98);
+
+      // 26.5 -> 29.6: Laser scan beam wipes Red Armor -> #E8ECEF Silver-White Armor across all 12 bones!
+      state.armorWipe = smoothstep(27.0, 29.4, t);
+      state.armor = state.armorWipe > 0.5 ? "white" : "red";
+
+      // 29.8 -> 34.0: She Taijun enters on left with Dragon-Head Staff & Liao General enters on right with Broadsword!
+      state.sheSlide = smoothstep(29.8, 31.2, t);
+      const liaoEnter = smoothstep(30.1, 31.5, t);
+      state.liao.visible = liaoEnter > 0.01;
+      state.liao.alpha = liaoEnter;
+      state.liao.x = lerp(1360, 1185, liaoEnter);
+      state.liao.slashPhase = (t - 30.0) * 2.2;
+
+      state.mu.x = lerp(W * 0.50 - 30, 825, smoothstep(29.6, 31.2, t));
+      state.mu.spearPitch = -26 + Math.sin(t * 2.5) * 6;
+      state.mu.thrustExt = 0.32;
+      state.mu.kickAmt = 0;
+      updateSecondarySprings(dt);
+
+      drawSheTaijun(nowSec);
+      const liaoMats = computeRigMatrices(LIAO_RIG_DEF, [state.liao.x, state.liao.y], state.liao.scale, buildLiaoPoseAngles(nowSec), false, 0);
+      drawLiaoGeneralRig(liaoMats, state.liao.alpha, 1.08);
+
+      const muMats = computeRigMatrices(MU_RIG_DEF, [state.mu.x, state.mu.y], 0.42, buildMuPoseAngles(nowSec), true, 0);
+      drawMuGuiyingRig(muMats, 0, 1.08, 0);
+
+      // Color Swatch Badge (#C92D20 -> #E8ECEF) centered at top
+      const badgeA = smoothstep(26.7, 27.1, t) * (1 - smoothstep(33.5, 33.95, t));
+      if (badgeA > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = badgeA;
+        ctx.fillStyle = "rgba(20, 11, 6, 0.90)";
+        ctx.strokeStyle = "#e8ecef";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(W*0.5 - 292, 148, 584, 42, 21); ctx.fill(); ctx.stroke();
+        // Red swatch
+        ctx.fillStyle = "#c92d20"; ctx.beginPath(); ctx.arc(W*0.5 - 258, 169, 10, 0, Math.PI*2); ctx.fill();
+        // White #E8ECEF swatch
+        ctx.fillStyle = "#e8ecef"; ctx.beginPath(); ctx.arc(W*0.5 - 102, 169, 10, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#fff5df";
+        ctx.font = "600 16.5px 'STKaiti','KaiTi',serif";
+        ctx.textAlign = "left";
+        ctx.fillText("朱红战甲  ➔", W*0.5 - 240, 175);
+        ctx.fillText("指定色号银白甲 #E8ECEF · 同风佘太君/辽将", W*0.5 - 84, 175);
+        ctx.restore();
+      }
+
+      drawClassicalCaption(
+        "NB3 能力四 · 编辑与一致",
+        "红甲精准改为指定色号银白甲 #E8ECEF，多轮角色风格高度统一",
+        "头饰面容与铆钉轴位纹丝不变；同源非遗刀刻皮影风格生成佘太君与黑金重甲辽将",
+        smoothstep(26.55, 26.95, t) * (1 - smoothstep(33.6, 33.98, t))
+      );
+      return;
+    }
+
+    // =========================================================================
+    // PHASE 2.5 (34.0s - 40.0s): CAPABILITY 5 — Chinese Brush Calligraphy Rendering
+    // =========================================================================
+    if (t < 40.0) {
+      state.lamp.x = W * 0.50; state.lamp.y = H * 0.44; state.lamp.intensity = 1.14;
+      drawStageScreenBackground(nowSec, 1.0);
+
+      // Gentle flanking silhouettes at edges while calligraphy takes center stage!
+      state.sheSlide = 0.85;
+      const muMats = computeRigMatrices(MU_RIG_DEF, [575, 575], 0.35, buildMuPoseAngles(nowSec), true, 0);
+      const liaoMats = computeRigMatrices(LIAO_RIG_DEF, [1345, 565], 0.26, buildLiaoPoseAngles(nowSec), false, 0);
+      ctx.save(); ctx.globalAlpha = 0.32;
+      drawMuGuiyingRig(muMats, 0, 0.8, 0);
+      drawLiaoGeneralRig(liaoMats, 1.0, 0.8);
+      ctx.restore();
+
+      // Animate NB3 Brush Calligraphy Title 《穆桂英挂帅》 & Classic Opera Lyrics!
+      const titleImg = IMGS.calligraphy_title;
+      const lyricsImg = IMGS.calligraphy_lyrics;
+      const titleReveal = smoothstep(34.2, 35.4, t);
+      const lyricsReveal = smoothstep(35.3, 36.8, t);
+
+      if (titleImg) {
+        const tw = 650, th = tw * (titleImg.naturalHeight / titleImg.naturalWidth);
+        const tx = (W - tw) * 0.5, ty = 225;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(tx, ty, tw * titleReveal, th + 20); ctx.clip();
+        ctx.drawImage(titleImg, tx, ty, tw, th);
+        ctx.restore();
+      }
+      if (lyricsImg && lyricsReveal > 0.01) {
+        const lw = 680, lh = lw * (lyricsImg.naturalHeight / lyricsImg.naturalWidth);
+        const lx = (W - lw) * 0.5, ly = 445;
+        ctx.save();
+        ctx.globalAlpha = lyricsReveal;
+        ctx.drawImage(lyricsImg, lx, ly, lw, lh);
+        ctx.restore();
+      }
+
+      drawRawPiPCard("raw_calligraphy", "NB3 毛笔书法 2K 原图", 455, 165, 175, 210, smoothstep(35.0, 35.6, t) * (1 - smoothstep(39.5, 39.95, t)));
+
+      drawClassicalCaption(
+        "NB3 能力五 · 文字渲染",
+        "直出毛笔榜书《穆桂英挂帅》与经典戏曲唱词（25 字零错字）",
+        "「辕门外三声炮如同雷震，天波府里走出来我保国臣」飞白笔触与朱砂印章浑然天成",
+        smoothstep(34.05, 34.45, t) * (1 - smoothstep(39.6, 39.98, t))
+      );
+      return;
+    }
+
+    // =========================================================================
+    // PHASE 3 (40.0s - 60.0s): HANDS-ON MOUSE ROD MANIPULATION DUEL & GOLDEN FINALE!
+    // =========================================================================
+    state.lamp.x = W * 0.50; state.lamp.y = H * 0.49; state.lamp.intensity = 1.06;
+    state.sheSlide = 1.0;
+    state.liao.visible = true;
+    state.liao.alpha = 1.0 - smoothstep(55.2, 56.4, t);
+
+    if (t < 55.5) {
+      showRodsOpacity = smoothstep(40.0, 40.8, t) * (1 - smoothstep(54.8, 55.4, t));
+      state.vCursor.visible = true;
+
+      // Choreographed live rod-dragging sequence with virtual cursor!
+      if (t < 44.0) {
+        // Drag Spear Rod forward & upward sweep in #E8ECEF Silver-White Armor!
+        state.armorWipe = 1.0;
+        const u = (t - 40.0) / 4.0;
+        state.mu.x = lerp(740, 835, smoothstep(0.1, 0.7, u));
+        state.liao.x = lerp(1180, 1085, smoothstep(0.0, 0.5, u));
+        state.liao.slashPhase = t * 4.2;
+        state.mu.thrustExt = 0.25 + 0.70 * Math.sin(u * Math.PI * 1.5);
+        state.mu.spearPitch = -22 - 28 * Math.sin(u * Math.PI * 2);
+        state.mu.kickAmt = 0;
+        state.mu.torsoLean = -8;
+        syncRodsFromMu();
+        state.dragRod = "spear";
+        state.vCursor.x = state.rods[1].x; state.vCursor.y = state.rods[1].y;
+        state.vCursor.down = u > 0.12;
+        state.vCursor.label = "拖拽「枪杆签」挥枪格挡";
+      } else if (t < 48.0) {
+        // Quick wipe toggle back to Crimson-Red Marshal Armor + Rapid Double Spear Thrust!
+        state.armorWipe = 1.0 - smoothstep(44.2, 45.2, t);
+        const u = (t - 44.0) / 4.0;
+        state.mu.x = 850 + Math.sin(u * Math.PI * 2) * 35;
+        state.liao.slashPhase = t * 4.6;
+        state.mu.thrustExt = 0.35 + 0.62 * Math.abs(Math.sin(u * Math.PI * 2));
+        state.mu.spearPitch = -14 + 12 * Math.cos(u * Math.PI * 3);
+        state.mu.kickAmt = 0;
+        state.mu.torsoLean = -10;
+        syncRodsFromMu();
+        state.dragRod = "spear";
+        state.vCursor.x = state.rods[1].x; state.vCursor.y = state.rods[1].y;
+        state.vCursor.down = true;
+        state.vCursor.label = u < 0.32 ? "一键切换朱红帅甲" : "连环梨花枪直刺！";
+      } else if (t < 52.2) {
+        // Pull Green '飞踢签' upward -> High Flying Kick knocking Liao General back!
+        state.armorWipe = 0;
+        const u = (t - 48.0) / 4.2;
+        state.mu.x = lerp(845, 905, smoothstep(0.0, 0.5, u));
+        state.mu.kickAmt = Math.sin(clamp(u * 1.25, 0, 1) * Math.PI) * 0.98;
+        state.mu.thrustExt = 0.85;
+        state.mu.spearPitch = -10;
+        state.mu.torsoLean = -13 * state.mu.kickAmt;
+        state.liao.slashPhase = t * 3.5;
+        syncRodsFromMu();
+        state.dragRod = "kick";
+        state.vCursor.x = state.rods[2].x; state.vCursor.y = state.rods[2].y;
+        state.vCursor.down = true;
+        state.vCursor.label = "拉动「飞踢签」凌空踢腿！";
+      } else {
+        // Pull Body Rod for agile back-leap flourish & heroic victory poise!
+        const u = (t - 52.2) / 3.3;
+        state.mu.x = lerp(905, 840, smoothstep(0, 0.8, u));
+        state.mu.y = 545 - Math.sin(clamp(u * 1.4, 0, 1) * Math.PI) * 65;
+        state.mu.kickAmt = Math.max(0, 0.45 * (1 - u * 1.5));
+        state.mu.spearPitch = lerp(-12, -32, smoothstep(0.2, 0.9, u));
+        state.mu.thrustExt = lerp(0.85, 0.30, smoothstep(0.2, 0.9, u));
+        state.mu.torsoLean = lerp(-8, 2, u);
+        syncRodsFromMu();
+        state.dragRod = "body";
+        state.vCursor.x = state.rods[0].x; state.vCursor.y = state.rods[0].y;
+        state.vCursor.down = u < 0.75;
+        state.vCursor.label = "拖拽「身步签」腾跃收势";
+      }
+
+      updateSecondarySprings(dt);
+      const muMats = computeRigMatrices(MU_RIG_DEF, [state.mu.x, state.mu.y], state.mu.scale, buildMuPoseAngles(nowSec), true, 0);
+      const liaoMats = computeRigMatrices(LIAO_RIG_DEF, [state.liao.x, state.liao.y], state.liao.scale, buildLiaoPoseAngles(nowSec), false, 0);
+      updateCombatAndParticles(dt, muMats, liaoMats, true);
+
+      ctx.save();
+      ctx.translate(state.shakeX, state.shakeY);
+      drawStageScreenBackground(nowSec, 1.0);
+      drawSheTaijun(nowSec);
+      drawLiaoGeneralRig(liaoMats, state.liao.alpha, 1.1);
+      drawMuGuiyingRig(muMats, 0, 1.1, 0);
+      drawSparksAndMotes(nowSec);
+      drawBambooControlRods(muMats, showRodsOpacity);
+      drawVirtualCursor(nowSec);
+      ctx.restore();
+
+      drawClassicalCaption(
+        "亲手操纵实演",
+        "鼠标拖拽三根竹签操纵杆（IK/FK 骨骼 + 靠旗翎羽物理跟随）",
+        "实时控制穆桂英换甲、挥枪、直刺、凌空踢腿，与辽将碰撞迸发金铁火花",
+        smoothstep(40.1, 40.6, t) * (1 - smoothstep(54.9, 55.4, t))
+      );
+      return;
+    }
+
+    // =========================================================================
+    // FINALE (55.5s - 60.0s): HEROIC CURTAIN CALL & GOLDEN CALLIGRAPHY PLAQUE!
+    // =========================================================================
+    state.dragRod = null;
+    state.mu.y = 545;
+    state.mu.x = lerp(840, 880, smoothstep(55.5, 56.8, t));
+    state.mu.spearPitch = -30;
+    state.mu.thrustExt = 0.28;
+    state.mu.kickAmt = 0;
+    state.mu.torsoLean = 0;
+    updateSecondarySprings(dt);
+
+    drawStageScreenBackground(nowSec, 0.92);
+    drawSheTaijun(nowSec);
+    const muMats = computeRigMatrices(MU_RIG_DEF, [state.mu.x, state.mu.y], 0.43, buildMuPoseAngles(nowSec), true, 0);
+    drawMuGuiyingRig(muMats, 0, 1.2, 0);
+    drawSparksAndMotes(nowSec);
+
+    // Grand Golden Finale Plaque (centered within 820px width in 16:9, or rendered in bottom pedestal in 9:16 portrait!)
+    const finA = smoothstep(55.6, 56.4, t);
+    if (isPortrait) {
+      queuedFinale = { alpha: finA };
+      return;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = finA;
+
+    // Calligraphy title above stage (16:9 landscape)
+    const titleImg = IMGS.calligraphy_title;
+    if (titleImg) {
+      const tw = 460, th = tw * (titleImg.naturalHeight / titleImg.naturalWidth);
+      ctx.drawImage(titleImg, (W - tw) * 0.5, 165, tw, th);
+    }
+
+    const pw = 820, ph = 154;
+    const px = (W - pw) * 0.5, py = 748;
+    const pg = ctx.createLinearGradient(px, py, px, py + ph);
+    pg.addColorStop(0, "rgba(38, 14, 9, 0.94)");
+    pg.addColorStop(1, "rgba(18, 7, 4, 0.96)");
+    ctx.fillStyle = pg;
+    ctx.strokeStyle = "#ffd97d";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill(); ctx.stroke();
+
+    // Inner gold hairline
+    ctx.strokeStyle = "rgba(255, 217, 125, 0.38)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(px + 8, py + 8, pw - 16, ph - 16, 10); ctx.stroke();
+
+    // Bold gilded finale headline required by spec!
+    const tg = ctx.createLinearGradient(0, py + 28, 0, py + 88);
+    tg.addColorStop(0, "#fff4c8");
+    tg.addColorStop(0.5, "#ffd269");
+    tg.addColorStop(1, "#d6942c");
+    ctx.fillStyle = tg;
+    ctx.shadowColor = "rgba(255, 180, 50, 0.55)";
+    ctx.shadowBlur = 18;
+    ctx.font = "bold 46px 'STKaiti','KaiTi',serif";
+    ctx.textAlign = "center";
+    ctx.fillText("全部零件由 Nano Banana 3 生成", W * 0.5, py + 74);
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#f2dfc0";
+    ctx.font = "20px 'STKaiti','KaiTi',serif";
+    ctx.fillText("12 骨骼穆桂英（红/白双甲） · 9 骨骼辽将 · 佘太君 · 毛笔书法唱词", W * 0.5, py + 122);
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. Interactive Hands-On Mode Loop
+  // ---------------------------------------------------------------------------
+  let introCardTimer = 4.2; // Show NB3 original badge gently on first open in interactive mode
+
+  function renderInteractiveFrame(dt, nowSec) {
+    if (introCardTimer > 0) introCardTimer = Math.max(0, introCardTimer - dt);
+
+    // Optional oil lamp auto-tour
+    if (state.autoLampTour) {
+      state.lamp.showGizmo = true;
+      state.lamp.x = W * 0.50 + Math.sin(nowSec * 1.3) * 240;
+      state.lamp.y = H * 0.48 + Math.cos(nowSec * 1.3) * 95;
+      state.lamp.intensity = 1.2;
+    } else {
+      state.lamp.showGizmo = false;
+      state.lamp.x = lerp(state.lamp.x, W * 0.50, dt * 4);
+      state.lamp.y = lerp(state.lamp.y, H * 0.49, dt * 4);
+      state.lamp.intensity = 1.06;
+    }
+
+    // Smooth armor wipe transition when user clicks toggle button
+    const targetWipe = state.armor === "white" ? 1 : 0;
+    state.armorWipe = lerp(state.armorWipe, targetWipe, clamp(dt * 8, 0, 1));
+    if (Math.abs(state.armorWipe - targetWipe) < 0.01) state.armorWipe = targetWipe;
+
+    // Smooth She Taijun entrance/exit
+    state.sheSlide = lerp(state.sheSlide, state.shePresent ? 1 : 0, clamp(dt * 5, 0, 1));
+
+    // Handle active martial move presets
+    const m = state.mu;
+    if (m.actionTimer > 0) {
+      m.actionTimer = Math.max(0, m.actionTimer - dt);
+      const p = 1 - (m.actionTimer / 0.58);
+      const pulse = Math.sin(p * Math.PI);
+      if (m.actionName === "thrust") {
+        m.thrustExt = 0.2 + 0.78 * pulse;
+        m.spearPitch = -12;
+        m.x = clamp(m.x + 190 * dt * Math.cos(p * Math.PI), 560, 990);
+        m.torsoLean = -10 * pulse;
+      } else if (m.actionName === "sweep") {
+        m.thrustExt = 0.72 * pulse;
+        m.spearPitch = -18 - 44 * pulse;
+        m.torsoLean = -6 * pulse;
+      } else if (m.actionName === "kick") {
+        m.kickAmt = 0.98 * pulse;
+        m.thrustExt = 0.80 * pulse;
+        m.torsoLean = -13 * pulse;
+        m.x = clamp(m.x + 130 * dt * Math.cos(p * Math.PI), 560, 1000);
+      } else if (m.actionName === "leap") {
+        m.y = m.baseY - 82 * pulse;
+        m.x = clamp(m.x - 160 * dt * Math.sin(p * Math.PI), 550, 1000);
+        m.spearPitch = -8 - 28 * pulse;
+        m.thrustExt = 0.88 * pulse;
+      }
+      if (m.actionTimer === 0) m.y = m.baseY;
+    } else if (!state.dragRod) {
+      // Gentle relax toward heroic stance when not dragging
+      m.thrustExt = lerp(m.thrustExt, 0.24, dt * 4);
+      m.kickAmt   = lerp(m.kickAmt, 0.0, dt * 6);
+      m.torsoLean = lerp(m.torsoLean, 0.0, dt * 5);
+      m.y         = lerp(m.y, m.baseY, dt * 8);
+    }
+
+    syncRodsFromMu();
+
+    // Liao General reactive AI sparring partner
+    const l = state.liao;
+    l.slashPhase += dt * 3.1;
+    const desiredGap = 305 + Math.sin(nowSec * 1.4) * 35;
+    if (l.hitStagger <= 0.05) {
+      l.x = lerp(l.x, clamp(m.x + desiredGap, 920, 1310), dt * 2.4);
+    }
+
+    updateSecondarySprings(dt);
+    const muMats = computeRigMatrices(MU_RIG_DEF, [m.x, m.y], m.scale, buildMuPoseAngles(nowSec), true, 0);
+    const liaoMats = computeRigMatrices(LIAO_RIG_DEF, [l.x, l.y], l.scale, buildLiaoPoseAngles(nowSec), false, 0);
+    updateCombatAndParticles(dt, muMats, liaoMats, true);
+
+    ctx.save();
+    ctx.translate(state.shakeX, state.shakeY);
+    drawStageScreenBackground(nowSec, state.autoLampTour ? 0.80 : 0.98);
+
+    // Subtle watermark calligraphy title at top of cloth
+    if (IMGS.calligraphy_title) {
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      const tw = 320, th = tw * (IMGS.calligraphy_title.naturalHeight / IMGS.calligraphy_title.naturalWidth);
+      ctx.drawImage(IMGS.calligraphy_title, (W - tw) * 0.5, 145, tw, th);
+      ctx.restore();
+    }
+
+    drawSheTaijun(nowSec);
+    drawLiaoGeneralRig(liaoMats, 1.0, state.autoLampTour ? 1.55 : 1.08);
+    drawMuGuiyingRig(muMats, 0, state.autoLampTour ? 1.55 : 1.08, 0);
+    drawSparksAndMotes(nowSec);
+    drawBambooControlRods(muMats, 1.0);
+
+    // Show NB3 original source card gently on initial open (requirement: show NB3 original at beginning of webpage)
+    if (introCardTimer > 0.02) {
+      const a = smoothstep(0, 0.5, introCardTimer);
+      drawRawPiPCard("raw_mu_red", "NB3 2K 原图 → 12 骨骼可动", 450, 165, 210, 122, a);
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. Pointer & Keyboard Controls for Bamboo Control Rods & Buttons
+  // ---------------------------------------------------------------------------
+  function clientToCanvas(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (isPortrait) {
+      const px = (e.clientX - rect.left) * (PW / rect.width);
+      const py = (e.clientY - rect.top) * (PH / rect.height);
+      return [(px - P_CAM_TX) / P_SCALE, (py - P_CAM_TY) / P_SCALE];
+    }
+    return [
+      (e.clientX - rect.left) * (W / rect.width),
+      (e.clientY - rect.top) * (H / rect.height)
+    ];
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state.mode === "film") return;
+    const [cx, cy] = clientToCanvas(e);
+    // Hit-test bamboo rod handles first (generous 42px radius)
+    let best = null, bestD = 46;
+    for (const rod of state.rods) {
+      const d = Math.hypot(cx - rod.x, cy - rod.y);
+      if (d < bestD) { bestD = d; best = rod.id; }
+    }
+    // Also allow grabbing directly near spear/hand, front leg, or torso!
+    if (!best) {
+      if (Math.hypot(cx - (state.mu.x + 160), cy - (state.mu.y - 40)) < 130) best = "spear";
+      else if (Math.hypot(cx - (state.mu.x + 50), cy - (state.mu.y + 140)) < 95) best = "kick";
+      else if (Math.hypot(cx - state.mu.x, cy - state.mu.y) < 120) best = "body";
+    }
+    if (best) {
+      state.dragRod = best;
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.dragRod || state.mode === "film") return;
+    const [cx, cy] = clientToCanvas(e);
+    const m = state.mu;
+    if (state.dragRod === "body") {
+      const rx = clamp(cx, 520, 1060);
+      const ry = clamp(cy, 680, 860);
+      state.rods[0].x = rx; state.rods[0].y = ry;
+      m.x = rx + 45;
+      m.y = clamp(ry - 260, 455, 560);
+      m.torsoLean = clamp((rx - 740) * -0.04, -14, 12);
+    } else if (state.dragRod === "spear") {
+      const rx = clamp(cx, 560, 1240);
+      const ry = clamp(cy, 665, 865);
+      state.rods[1].x = rx; state.rods[1].y = ry;
+      m.thrustExt = clamp((rx - (m.x + 70)) / 165, 0, 1);
+      m.spearPitch = clamp((ry - 800) / 1.45, -58, 26);
+    } else if (state.dragRod === "kick") {
+      const rx = clamp(cx, 540, 1180);
+      const ry = clamp(cy, 675, 860);
+      state.rods[2].x = rx; state.rods[2].y = ry;
+      m.kickAmt = clamp((832 - ry) / 125, 0, 1);
+      m.torsoLean = -12 * m.kickAmt;
+    }
+  });
+
+  function endDrag() { state.dragRod = null; }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // UI Buttons
+  document.getElementById("btn-play-film").addEventListener("click", () => {
+    startDirectorFilm();
+  });
+
+  function toggleArmor() {
+    state.armor = state.armor === "red" ? "white" : "red";
+    const dot = document.getElementById("armor-dot");
+    const lbl = document.getElementById("armor-label");
+    if (state.armor === "white") {
+      dot.style.background = "#e8ecef";
+      lbl.textContent = "换朱红帅甲";
+    } else {
+      dot.style.background = "#c92d20";
+      lbl.textContent = "换银白甲 #E8ECEF";
+    }
+  }
+  document.getElementById("btn-armor").addEventListener("click", toggleArmor);
+
+  document.getElementById("btn-she").addEventListener("click", (e) => {
+    state.shePresent = !state.shePresent;
+    e.currentTarget.classList.toggle("active", state.shePresent);
+    e.currentTarget.textContent = state.shePresent ? "佘太君压阵中" : "请佘太君压阵";
+  });
+
+  document.getElementById("btn-lamp").addEventListener("click", (e) => {
+    state.autoLampTour = !state.autoLampTour;
+    e.currentTarget.classList.toggle("active", state.autoLampTour);
+  });
+
+  document.getElementById("btn-raw").addEventListener("click", () => {
+    document.getElementById("raw-modal").classList.add("open");
+  });
+  document.getElementById("btn-close-modal").addEventListener("click", () => {
+    document.getElementById("raw-modal").classList.remove("open");
+  });
+
+  document.querySelectorAll(".key-pill").forEach(el => {
+    el.addEventListener("click", () => triggerMove(el.dataset.act));
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.mode === "film") {
+      stopDirectorFilmToInteractive();
+      return;
+    }
+    if (state.mode === "film") return;
+    const k = e.key.toLowerCase();
+    if (k === "j" || k === "1") triggerMove("thrust");
+    else if (k === "k" || k === "2") triggerMove("sweep");
+    else if (k === "l" || k === "3") triggerMove("kick");
+    else if (k === " " || k === "4") { e.preventDefault(); triggerMove("leap"); }
+    else if (k === "a" || k === "arrowleft") state.mu.x = clamp(state.mu.x - 28, 550, 1000);
+    else if (k === "d" || k === "arrowright") state.mu.x = clamp(state.mu.x + 28, 550, 1000);
+    else if (k === "c") toggleArmor();
+    else if (k === "s") document.getElementById("btn-she").click();
+  });
+
+  // ---------------------------------------------------------------------------
+  // 9. Portrait 9:16 Native Theater Frame + Deterministic 60fps Stepper & Main Loop
+  // ---------------------------------------------------------------------------
+  const PORTRAIT_CHAPTERS = [
+    [0.0,  5.0,  "引 · 辕门激战"],
+    [5.0,  12.0, "壹 · 2K镂空刀工"],
+    [12.0, 20.0, "贰 · 12骨拆解补全"],
+    [20.0, 26.5, "叁 · 熟驴皮透光"],
+    [26.5, 34.0, "肆 · 银甲与群像"],
+    [34.0, 40.0, "伍 · 毛笔书法唱词"],
+    [40.0, 61.0, "陆 · 竹签实操对打"]
+  ];
+
+  function drawPortraitTheaterBackdrop() {
+    // Rich dark rosewood & warm imperial lacquer vertical backdrop (eliminates dead black bars!)
+    const bg = ctx.createLinearGradient(0, 0, 0, PH);
+    bg.addColorStop(0.0, "#170b06");
+    bg.addColorStop(0.18, "#100805");
+    bg.addColorStop(0.72, "#100805");
+    bg.addColorStop(1.0, "#180c07");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, PW, PH);
+
+    // Subtle crimson-gold ambient radial glow behind top plaque & bottom pedestal
+    const topGlow = ctx.createRadialGradient(PW * 0.5, 155, 20, PW * 0.5, 155, 480);
+    topGlow.addColorStop(0, "rgba(184, 52, 28, 0.22)");
+    topGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, PW, P_STAGE_TOP);
+
+    // Top Classical Theater Canopy Frame (y = 22..306)
+    ctx.save();
+    ctx.fillStyle = "rgba(24, 12, 7, 0.92)";
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.62)";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(36, 22, PW - 72, 284, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(184, 41, 30, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(46, 32, PW - 92, 264, 10);
+    ctx.stroke();
+
+    // Warm Xuan-paper Gilded Calligraphy Signboard for NB3 Brush Title 《穆桂英挂帅》
+    const bx = 220, by = 46, bw = 640, bh = 154;
+    const pg = ctx.createLinearGradient(bx, by, bx, by + bh);
+    pg.addColorStop(0, "#f6e7c6");
+    pg.addColorStop(1, "#e2c58e");
+    ctx.fillStyle = pg;
+    ctx.strokeStyle = "#ffd97d";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(156, 34, 22, 0.65)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx + 7, by + 7, bw - 14, bh - 14, 7);
+    ctx.stroke();
+
+    const titleImg = IMGS.calligraphy_title;
+    if (titleImg) {
+      const sc = Math.min(460 / titleImg.naturalWidth, 128 / titleImg.naturalHeight);
+      const tw = titleImg.naturalWidth * sc;
+      const th = titleImg.naturalHeight * sc;
+      ctx.drawImage(titleImg, PW * 0.5 - tw * 0.5, by + (bh - th) * 0.5, tw, th);
+    }
+
+    // Attribution & Opera Subtitle Pill beneath Signboard
+    const sx = 150, sy = 220, sw = 780, sh = 50;
+    ctx.fillStyle = "rgba(16, 8, 5, 0.90)";
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, sw, sh, 25);
+    ctx.fill();
+    ctx.stroke();
+
+    // Vermilion NB3 seal tag
+    ctx.fillStyle = "#b5281c";
+    ctx.beginPath();
+    ctx.roundRect(sx + 18, sy + 11, 68, 28, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fff6e3";
+    ctx.font = "bold 16px 'STKaiti','KaiTi',serif";
+    ctx.textAlign = "center";
+    ctx.fillText("NB3", sx + 52, sy + 31);
+
+    ctx.fillStyle = "#ffe5a6";
+    ctx.font = "600 21px 'STKaiti','KaiTi',serif";
+    ctx.textAlign = "center";
+    ctx.fillText("杨家将非遗刀刻皮影骨骼戏  ·  素材由 Nano Banana 3 生成", sx + 424, sy + 33, 660);
+    ctx.restore();
+  }
+
+  function drawPortraitStageTrimAndPedestal() {
+    // 1. Narrow crimson silk side curtain trim (26px each side -> leaves full [401..1519] logical stage 100% unobstructed!)
+    const bgImg = IMGS.stage_frame_16x9;
+    ctx.save();
+    if (bgImg) {
+      ctx.drawImage(bgImg, 0, 0, 140, bgImg.naturalHeight, 0, P_STAGE_TOP, 26, P_STAGE_H);
+      ctx.drawImage(bgImg, bgImg.naturalWidth - 140, 0, 140, bgImg.naturalHeight, PW - 26, P_STAGE_TOP, 26, P_STAGE_H);
+    }
+    // Gilded upper & lower stage molding lines
+    ctx.strokeStyle = "rgba(230, 184, 92, 0.78)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, P_STAGE_TOP); ctx.lineTo(PW, P_STAGE_TOP);
+    ctx.moveTo(0, P_STAGE_TOP + P_STAGE_H); ctx.lineTo(PW, P_STAGE_TOP + P_STAGE_H);
+    ctx.stroke();
+
+    // 2. Bottom Pedestal Area (y = 1324..1920)
+    if (queuedFinale) {
+      const fx = 48, fy = 1356, fw = PW - 96, fh = 202;
+      ctx.globalAlpha = queuedFinale.alpha;
+      const pg = ctx.createLinearGradient(fx, fy, fx, fy + fh);
+      pg.addColorStop(0, "rgba(42, 15, 9, 0.96)");
+      pg.addColorStop(1, "rgba(18, 7, 4, 0.98)");
+      ctx.fillStyle = pg;
+      ctx.strokeStyle = "#ffd97d";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 14); ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 217, 125, 0.38)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(fx + 9, fy + 9, fw - 18, fh - 18, 10); ctx.stroke();
+
+      const tg = ctx.createLinearGradient(0, fy + 40, 0, fy + 106);
+      tg.addColorStop(0, "#fff4c8");
+      tg.addColorStop(0.5, "#ffd269");
+      tg.addColorStop(1, "#d6942c");
+      ctx.fillStyle = tg;
+      ctx.shadowColor = "rgba(255, 180, 50, 0.55)";
+      ctx.shadowBlur = 16;
+      ctx.font = "bold 46px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillText("全部零件由 Nano Banana 3 生成", PW * 0.5, fy + 96, fw - 48);
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f2dfc0";
+      ctx.font = "23px 'STKaiti','KaiTi',serif";
+      ctx.fillText("12 骨骼穆桂英（红/白双甲） · 9 骨骼辽将 · 佘太君 · 毛笔书法唱词", PW * 0.5, fy + 154, fw - 48);
+      ctx.globalAlpha = 1.0;
+    } else {
+      const cap = queuedCaption || (state.mode === "film" ? {
+        tag: "开场序幕 · 油灯揭幕",
+        title: "油灯点亮粗麻戏幕，红绸拉开《穆桂英挂帅》大戏",
+        sub: "会动的人物与兵器 100% 由 NB3 透明骨骼零件 + 实时代码关节驱动",
+        alpha: 0.95
+      } : null);
+
+      if (cap && cap.alpha > 0.01) {
+        const cx = 48, cy = 1356, cw = PW - 96, ch = 194;
+        ctx.save();
+        ctx.globalAlpha = cap.alpha;
+        const g = ctx.createLinearGradient(cx, cy, cx, cy + ch);
+        g.addColorStop(0, "rgba(28, 14, 9, 0.95)");
+        g.addColorStop(1, "rgba(15, 8, 5, 0.97)");
+        ctx.fillStyle = g;
+        ctx.strokeStyle = "rgba(230, 184, 92, 0.80)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 14); ctx.fill(); ctx.stroke();
+
+        if (cap.tag) {
+          const tw = 248, th = 36;
+          ctx.fillStyle = "#b5281c";
+          ctx.strokeStyle = "rgba(255, 217, 125, 0.65)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(PW * 0.5 - tw * 0.5, cy + 16, tw, th, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#fff6e3";
+          ctx.font = "600 19px 'STKaiti','KaiTi',serif";
+          ctx.textAlign = "center";
+          ctx.fillText(cap.tag, PW * 0.5, cy + 41, tw - 16);
+        }
+
+        ctx.fillStyle = "#ffe39e";
+        ctx.font = "600 30px 'STKaiti','KaiTi',serif";
+        ctx.textAlign = "center";
+        ctx.fillText(cap.title, PW * 0.5, cy + 102, cw - 48);
+
+        if (cap.sub) {
+          ctx.fillStyle = "rgba(245, 235, 214, 0.92)";
+          ctx.font = "21.5px 'STKaiti','KaiTi',serif";
+          ctx.textAlign = "center";
+          ctx.fillText(cap.sub, PW * 0.5, cy + 152, cw - 48);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 3. Seven-Chapter Classical Opera Progress Box during Director Film (y = 1580..1878)
+    if (state.mode === "film") {
+      const bx = 48, by = 1580, bw = PW - 96, bh = 294;
+      ctx.fillStyle = "rgba(20, 10, 6, 0.90)";
+      ctx.strokeStyle = "rgba(230, 184, 92, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14); ctx.fill(); ctx.stroke();
+
+      const t = state.filmTime;
+      const drawChapterPill = (ch, px, py, pw, ph) => {
+        const active = t >= ch[0] && t < ch[1];
+        const passed = t >= ch[1];
+        ctx.fillStyle = active
+          ? "rgba(176, 38, 26, 0.92)"
+          : (passed ? "rgba(48, 28, 16, 0.88)" : "rgba(28, 15, 9, 0.82)");
+        ctx.strokeStyle = active
+          ? "#ffd97d"
+          : (passed ? "rgba(230, 184, 92, 0.52)" : "rgba(230, 184, 92, 0.24)");
+        ctx.lineWidth = active ? 2.2 : 1.2;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 10); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = active ? "#fff7e2" : (passed ? "#ebd29d" : "rgba(232, 212, 178, 0.62)");
+        ctx.font = (active ? "600 20px" : "19px") + " 'STKaiti','KaiTi',serif";
+        ctx.textAlign = "center";
+        ctx.fillText(ch[2], px + pw * 0.5, py + 40, pw - 16);
+      };
+
+      // Row 1: 3 chapters
+      const r1Y = by + 22, r1W = 296, r1Gap = 20, r1X0 = bx + 28;
+      for (let i = 0; i < 3; i++) {
+        drawChapterPill(PORTRAIT_CHAPTERS[i], r1X0 + i * (r1W + r1Gap), r1Y, r1W, 64);
+      }
+      // Row 2: 4 chapters
+      const r2Y = by + 102, r2W = 219, r2Gap = 17, r2X0 = bx + 28;
+      for (let i = 0; i < 4; i++) {
+        drawChapterPill(PORTRAIT_CHAPTERS[i + 3], r2X0 + i * (r2W + r2Gap), r2Y, r2W, 64);
+      }
+
+      // Timeline golden progress bar
+      const barX = bx + 36, barY = by + 202, barW = bw - 72;
+      const prog = clamp(t / 60.0, 0, 1);
+      ctx.fillStyle = "rgba(230, 184, 92, 0.18)";
+      ctx.beginPath(); ctx.roundRect(barX, barY, barW, 8, 4); ctx.fill();
+      ctx.fillStyle = "#e6b85c";
+      ctx.beginPath(); ctx.roundRect(barX, barY, Math.max(8, barW * prog), 8, 4); ctx.fill();
+
+      ctx.fillStyle = "#fff5d6";
+      ctx.strokeStyle = "#b8291e";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(barX + barW * prog, barY + 4, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = "rgba(236, 214, 175, 0.80)";
+      ctx.font = "18.5px 'STKaiti','KaiTi',serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Google Flow · Nano Banana 3 (2K) 骨骼拆层与多轮一致皮影实机展演 · 60fps", PW * 0.5, by + 258, bw - 40);
+    }
+    ctx.restore();
+  }
+
+  function renderSceneAtCurrentState(dt, nowSec) {
+    syncCanvasAspect();
+    queuedCaption = null;
+    queuedFinale = null;
+
+    if (!isPortrait) {
+      ctx.clearRect(0, 0, W, H);
+      if (state.mode === "film") {
+        renderDirectorFilmFrame(state.filmTime, dt, nowSec);
+        drawCanvasCornerAttribution();
+      } else {
+        renderInteractiveFrame(dt, nowSec);
+      }
+      return;
+    }
+
+    // Native 1080x1920 Portrait Theater Composition
+    ctx.clearRect(0, 0, PW, PH);
+    drawPortraitTheaterBackdrop();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, P_STAGE_TOP, PW, P_STAGE_H);
+    ctx.clip();
+    ctx.translate(P_CAM_TX, P_CAM_TY);
+    ctx.scale(P_SCALE, P_SCALE);
+    if (state.mode === "film") {
+      renderDirectorFilmFrame(state.filmTime, dt, nowSec);
+    } else {
+      renderInteractiveFrame(dt, nowSec);
+    }
+    ctx.restore();
+
+    drawPortraitStageTrimAndPedestal();
+  }
+
+  async function seekIntroVideo(targetSec) {
+    if (!introVid || !introVid.src || targetSec >= 2.38) return;
+    const dur = (Number.isFinite(introVid.duration) && introVid.duration > 0) ? introVid.duration : 2.216;
+    const clampedT = clamp(targetSec, 0, Math.max(0, dur - 0.01));
+    introVid.pause();
+    if (Math.abs(introVid.currentTime - clampedT) <= 0.003 && introVid.readyState >= 2) return;
+    await new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        introVid.removeEventListener("seeked", finish);
+        resolve();
+      };
+      introVid.addEventListener("seeked", finish, { once: true });
+      setTimeout(finish, 180);
+      try { introVid.currentTime = clampedT; } catch (_) { finish(); }
+    });
+  }
+
+  // Deterministic frame-by-frame stepper hook for 60fps Headless Chrome recording
+  window.__stepFrame = async function(dtMs) {
+    const dt = (typeof dtMs === "number" ? dtMs : (1000 / 60)) / 1000;
+    if (dt > 0) {
+      simNowSec += dt;
+      if (state.mode === "film") {
+        state.filmTime += dt;
+      }
+    }
+    if (state.mode === "film" && state.filmTime < 2.38) {
+      await seekIntroVideo(state.filmTime);
+    }
+    renderSceneAtCurrentState(Math.max(dt, 1 / 60), simNowSec);
+    return state.filmTime;
+  };
+
+  // Deterministic fast-forward helper for instant keyframe verification
+  window.__seekTo = async function(targetSec) {
+    startDirectorFilm();
+    simNowSec = 0;
+    state.filmTime = 0;
+    const step = 1 / 60;
+    while (state.filmTime + step * 0.5 < targetSec) {
+      simNowSec += step;
+      state.filmTime += step;
+      renderSceneAtCurrentState(step, simNowSec);
+    }
+    state.filmTime = targetSec;
+    simNowSec = targetSec;
+    if (targetSec < 2.38) {
+      await seekIntroVideo(targetSec);
+    }
+    renderSceneAtCurrentState(step, simNowSec);
+    return state.filmTime;
+  };
+
+  let lastTS = performance.now();
+  function tick(ts) {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTS) / 1000));
+    lastTS = ts;
+    simNowSec = ts / 1000;
+
+    if (state.mode === "film") {
+      state.filmTime += dt;
+      if (state.filmTime >= state.filmDuration) {
+        stopDirectorFilmToInteractive();
+      }
+    }
+    renderSceneAtCurrentState(dt, simNowSec);
+    requestAnimationFrame(tick);
+  }
+
+  loadAllAssets().then(async () => {
+    setupModal();
+    syncRodsFromMu();
+    if (urlParams.get("autoplay") === "1") {
+      startDirectorFilm();
+    }
+    if (isHeadless) {
+      simNowSec = 0;
+      if (state.mode === "film") {
+        state.filmTime = 0;
+        await seekIntroVideo(0);
+      }
+      renderSceneAtCurrentState(1 / 60, 0);
+      window.__NB3_READY = true;
+    } else {
+      requestAnimationFrame((ts) => { lastTS = ts; tick(ts); });
+    }
+  });
+})();
+</script>
+</body>
+</html>

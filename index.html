@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nano Banana 3 展示 · 六个案例</title>
+<style>
+  :root { --ink:#121010; --paper:#f3ead8; --red:#b8322a; --gold:#c9a45c; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--ink); color:var(--paper); font-family:"Songti SC","Noto Serif SC","STSong",serif; min-height:100vh; }
+  header { text-align:center; padding:64px 20px 36px; }
+  h1 { font-size:clamp(28px,4vw,46px); letter-spacing:.12em; font-weight:700; }
+  h1 .seal { display:inline-block; background:var(--red); color:var(--paper); font-size:.42em; padding:.25em .4em; margin-left:.5em; vertical-align:middle; border-radius:3px; letter-spacing:0; }
+  header p { margin-top:14px; color:#b9ad97; font-size:15px; letter-spacing:.05em; }
+  main { max-width:1240px; margin:0 auto; padding:0 24px 72px; display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:28px; }
+  a.card { display:block; text-decoration:none; color:inherit; background:#1c1816; border:1px solid #3a2f25; border-radius:10px; overflow:hidden; transition:transform .25s, border-color .25s, box-shadow .25s; }
+  a.card:hover { transform:translateY(-4px); border-color:var(--gold); box-shadow:0 12px 36px rgba(201,164,92,.18); }
+  .cover { aspect-ratio:16/9; background:#000 center/cover no-repeat; }
+  .body { padding:16px 18px 20px; }
+  .no { color:var(--gold); font-size:13px; letter-spacing:.2em; }
+  h2 { font-size:21px; margin:6px 0 8px; letter-spacing:.06em; }
+  .desc { color:#c8bca6; font-size:14px; line-height:1.7; }
+  footer { text-align:center; color:#7d725f; font-size:13px; padding:0 20px 40px; line-height:1.8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nano Banana 3 能力展示<span class="seal">六案</span></h1>
+  <p>素材全部由 Google Flow 里的 Nano Banana 3 生成，网页可直接交互，桌面浏览器体验最佳</p>
+</header>
+<main>
+  <a class="card" href="case1-parallax/">
+    <div class="cover" style="background-image:url(covers/case1-parallax.jpg)"></div>
+    <div class="body"><div class="no">CASE 01</div><h2>赤壁 · 视差长卷</h2>
+    <p class="desc">一张水墨火烧连营图拆成 5 层透明图，滚动穿越江面，3D 炸开看分层。</p></div>
+  </a>
+  <a class="card" href="case2-game/">
+    <div class="cover" style="background-image:url(covers/case2-game.jpg)"></div>
+    <div class="body"><div class="no">CASE 02</div><h2>静图变小游戏</h2>
+    <p class="desc">一张小村庄插画变成可玩场景：方向键 / WASD 操控 Q 版赵云过桥、绕树、开宝箱。</p></div>
+  </a>
+  <a class="card" href="case3-cafe-terrace/">
+    <div class="cover" style="background-image:url(covers/case3-cafe-terrace.jpg)"></div>
+    <div class="body"><div class="no">CASE 03</div><h2>走进名画</h2>
+    <p class="desc">NB3 为梵高《夜晚露天咖啡座》出深度图和法线图：拖动转视角，拖光球重新打烛光。</p></div>
+  </a>
+  <a class="card" href="case4-diaochan/">
+    <div class="cover" style="background-image:url(covers/case4-diaochan.jpg)"></div>
+    <div class="body"><div class="no">CASE 04</div><h2>貂蝉 · 立绘动起来</h2>
+    <p class="desc">一张国风立绘拆成 16 个透明部件，跟随鼠标转头、眨眼、抛媚眼，红纱随风飘。</p></div>
+  </a>
+  <a class="card" href="case5-cards/">
+    <div class="cover" style="background-image:url(covers/case5-cards.jpg)"></div>
+    <div class="body"><div class="no">CASE 05</div><h2>三国镭射闪卡</h2>
+    <p class="desc">关羽、赵云、诸葛亮多姿态一致的卡面，鼠标倾斜看镭射反光和破框立体。</p></div>
+  </a>
+  <a class="card" href="case6-shadow-puppet/">
+    <div class="cover" style="background-image:url(covers/case6-shadow-puppet.jpg)"></div>
+    <div class="body"><div class="no">CASE 06</div><h2>穆桂英挂帅 · 皮影戏</h2>
+    <p class="desc">NB3 刻出的皮影拆成关节零件，三根竹签亲手操纵对打，附 60 秒展示片。</p></div>
+  </a>
+</main>
+<footer>案例 3 原画为梵高 1888 年作品（公有领域）。其余画面与零件均由 Nano Banana 3 生成。</footer>
+</body>
+</html>

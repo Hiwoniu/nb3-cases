@@ -1,0 +1,1372 @@
+/* Case 5: 三国水墨重彩 · 3D破框镭射闪卡 (100% 离线零外部依赖)
+   主色：墨黑 #090A0D / 宣纸白 #F3EAD8 / 朱红 #B8291E / 鎏金 #D8A84E
+   单卡比例严格 63:88 (aspect-ratio: 63 / 88)
+*/
+:root {
+  --ink-black: #08090c;
+  --ink-panel: rgba(16, 18, 24, 0.84);
+  --xuan-white: #f3ead8;
+  --xuan-muted: rgba(243, 234, 216, 0.68);
+  --cinnabar: #c42b1e;
+  --cinnabar-glow: rgba(196, 43, 30, 0.45);
+  --gold: #dfb357;
+  --gold-bright: #ffe399;
+  --gold-dim: rgba(223, 179, 87, 0.28);
+  --silver: #cfd9e6;
+  --card-w: min(372px, 41.5vh * 0.7159 * 1.48);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink-black);
+  color: var(--xuan-white);
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Kaiti SC", "PingFang SC", serif;
+}
+
+/* 舞台水墨鎏金宣纸暗纹底：中央列至少 560px，确保 9:16 竖屏中心裁剪 (502px) 内绝不闯入左右侧栏残边 */
+.stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  padding: 0 max(20px, calc((100vw - 1480px) / 2));
+  display: grid;
+  grid-template-columns: 270px minmax(560px, 1fr) 270px;
+  grid-template-rows: 58px 1fr 74px;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(44, 34, 22, 0.52) 0%, rgba(12, 13, 18, 0.92) 64%, #06070a 100%);
+  overflow: hidden;
+}
+
+.stage-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  transition: background 0.7s ease;
+  z-index: 0;
+}
+.stage[data-rarity="legend"] .stage-ambient {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(223, 179, 87, 0.22) 0%, rgba(196, 43, 30, 0.10) 36%, transparent 70%);
+}
+.stage[data-rarity="rare"] .stage-ambient {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(196, 43, 30, 0.22) 0%, rgba(195, 218, 245, 0.14) 38%, transparent 70%);
+}
+.stage[data-rarity="common"] .stage-ambient {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(214, 204, 180, 0.16) 0%, rgba(78, 98, 92, 0.10) 38%, transparent 70%);
+}
+
+/* 顶栏：三栏网格让主标题 100% 绝对居中在舞台中轴线上 */
+.topbar {
+  grid-column: 1 / -1;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(223, 179, 87, 0.18);
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.92), rgba(8, 9, 12, 0.45));
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
+}
+
+.seal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: var(--cinnabar);
+  color: #fff6e8;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.05;
+  text-align: center;
+  border-radius: 4px;
+  border: 1.5px solid #ff9d8c;
+  box-shadow: 0 0 14px var(--cinnabar-glow);
+  letter-spacing: 0.5px;
+}
+
+.stage-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  background: linear-gradient(90deg, var(--xuan-white) 0%, var(--gold-bright) 52%, var(--gold) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.stage-subtitle {
+  font-size: 12px;
+  color: var(--xuan-muted);
+  letter-spacing: 1.5px;
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--gold-dim);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pill-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-dim);
+  background: rgba(24, 22, 18, 0.78);
+  color: var(--xuan-white);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.pill-btn:hover, .pill-btn.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(135deg, rgba(196, 43, 30, 0.36), rgba(223, 179, 87, 0.28));
+  color: var(--gold-bright);
+  box-shadow: 0 0 16px rgba(223, 179, 87, 0.28);
+}
+
+/* 左右侧翼面板 */
+.side-panel {
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 22px;
+}
+
+.panel-card {
+  background: var(--ink-panel);
+  border: 1px solid rgba(223, 179, 87, 0.22);
+  border-radius: 12px;
+  padding: 14px 16px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(223, 179, 87, 0.16);
+}
+
+.badge-mini {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(196, 43, 30, 0.28);
+  border: 1px solid rgba(196, 43, 30, 0.6);
+  color: #ffb9ad;
+}
+
+/* 同一人物多图一致性画廊 */
+.consistency-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pose-thumb {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1.5px solid rgba(223, 179, 87, 0.24);
+  cursor: pointer;
+  background: #14161d;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.pose-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pose-thumb .pose-tag {
+  position: absolute;
+  inset: auto 0 0 0;
+  font-size: 9.5px;
+  text-align: center;
+  padding: 3px 2px;
+  background: linear-gradient(180deg, transparent, rgba(5, 6, 8, 0.92));
+  color: var(--xuan-white);
+  letter-spacing: 0.5px;
+}
+.pose-thumb.active, .pose-thumb:hover {
+  transform: translateY(-2px) scale(1.03);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(223, 179, 87, 0.42);
+}
+
+.layer-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(223, 179, 87, 0.12);
+  font-size: 11.5px;
+}
+.layer-preview-chip {
+  width: 28px;
+  height: 36px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(223, 179, 87, 0.32);
+  flex-shrink: 0;
+  background: repeating-conic-gradient(#23262f 0% 25%, #16181f 0% 50%) 50% / 8px 8px;
+}
+.layer-preview-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.layer-z {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: var(--gold);
+}
+
+/* 右侧镭射工艺选择 */
+.holo-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.holo-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(223, 179, 87, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--xuan-white);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.22s ease;
+  text-align: left;
+}
+.holo-btn .swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.45);
+  flex-shrink: 0;
+}
+.swatch-master { background: conic-gradient(#ff3b6b, #ffd93d, #26f29c, #2ac9ff, #9b5cff, #ff3b6b); }
+.swatch-rainbow { background: linear-gradient(125deg, #ff2a5f, #ffee38, #26f29c, #24c6ff, #ff36c8); }
+.swatch-glitter { background: radial-gradient(circle, #fff8d6 15%, #dfb357 50%, #312512 100%); }
+.swatch-ripple { background: repeating-radial-gradient(circle, #6ef3d6 0 3px, #1d3545 3px 6px); }
+
+.holo-btn.active, .holo-btn:hover {
+  border-color: var(--gold-bright);
+  background: linear-gradient(90deg, rgba(223, 179, 87, 0.22), rgba(196, 43, 30, 0.16));
+  color: var(--gold-bright);
+}
+
+.telemetry {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--xuan-muted);
+}
+.telemetry-item {
+  background: rgba(0, 0, 0, 0.35);
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.telemetry-val {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--gold-bright);
+  margin-top: 2px;
+}
+
+/* 中心主舞台区 */
+.center-arena {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  perspective: 1350px;
+}
+
+/* 顶部稀有度与当前工艺浮动徽标（居中，横竖屏均完整可见！） */
+.arena-header-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: min(760px, 90vw);
+  padding: 5px 16px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: rgba(12, 13, 18, 0.88);
+  border: 1px solid rgba(223, 179, 87, 0.38);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  font-size: 12.5px;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 20;
+}
+.rarity-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+.rarity-chip[data-tier="legend"] {
+  background: linear-gradient(135deg, #b8291e, #dfb357);
+  color: #fffdf5;
+}
+.rarity-chip[data-tier="rare"] {
+  background: linear-gradient(135deg, #b8291e, #8ea8c8);
+  color: #ffffff;
+}
+.rarity-chip[data-tier="common"] {
+  background: linear-gradient(135deg, #3c4248, #8c7b5c);
+  color: #f3ead8;
+}
+
+/* 卡片阵列容器：单卡特写模式 vs 三杰并列全景模式 */
+.cards-deck {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  transform-style: preserve-3d;
+  transition: gap 0.5s ease;
+}
+
+.card-slot {
+  position: relative;
+  width: 396px;
+  aspect-ratio: 63 / 88;
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease, filter 0.48s ease;
+  cursor: grab;
+}
+.card-slot:active {
+  cursor: grabbing;
+}
+
+/* 单卡聚焦模式下，左右两张卡退居侧后方微缩护卫位 */
+.cards-deck.mode-focus .card-slot {
+  width: 376px;
+}
+.cards-deck.mode-focus .card-slot.is-prev {
+  position: absolute;
+  transform: translate3d(-315px, 14px, -210px) rotateY(24deg) scale(0.64);
+  opacity: 0.42;
+  filter: brightness(0.65);
+  z-index: 2;
+}
+.cards-deck.mode-focus .card-slot.is-next {
+  position: absolute;
+  transform: translate3d(315px, 14px, -210px) rotateY(-24deg) scale(0.64);
+  opacity: 0.42;
+  filter: brightness(0.65);
+  z-index: 2;
+}
+.cards-deck.mode-focus .card-slot.is-active {
+  position: relative;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  z-index: 10;
+}
+
+/* 三杰同台并列模式：皇家扇形阵列（横竖各自原生视口舒展排布，100% 完整入镜不裁边！） */
+.cards-deck.mode-trio {
+  gap: 0px;
+  margin-top: 22px;
+}
+.cards-deck.mode-trio .card-slot {
+  position: relative;
+  width: 248px;
+  opacity: 1;
+  filter: none;
+}
+.cards-deck.mode-trio .card-slot:nth-child(1) {
+  transform: translate3d(24px, 12px, -28px) rotateZ(-4deg);
+  z-index: 5;
+}
+.cards-deck.mode-trio .card-slot:nth-child(2) {
+  transform: translate3d(0px, -10px, 26px) scale(1.05);
+  z-index: 8;
+}
+.cards-deck.mode-trio .card-slot:nth-child(3) {
+  transform: translate3d(-24px, 12px, -28px) rotateZ(4deg);
+  z-index: 5;
+}
+.cards-deck.mode-trio .card-meta-plaque {
+  left: 16%;
+  right: 16%;
+  padding: 0 6px;
+}
+.cards-deck.mode-trio .hero-name {
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+.cards-deck.mode-trio .hero-epithet {
+  font-size: 8.5px;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+.cards-deck.mode-trio .hero-stats {
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+.cards-deck.mode-trio .card-stamp {
+  width: 22px;
+  height: 22px;
+  font-size: 8px;
+}
+
+/* ============= 核心 63:88 3D 破框镭射闪卡结构 ============= */
+.holo-card {
+  --mx: 50%;
+  --my: 50%;
+  --posx: 50%;
+  --posy: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --rxn: 0;
+  --ryn: 0;
+  --hyp: 0.15;
+  --angle: 125deg;
+  --o: 0.85;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 63 / 88;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  will-change: transform;
+}
+
+/* 底座阴影光环 */
+.card-aura {
+  position: absolute;
+  inset: 4%;
+  border-radius: 22px;
+  transform: translateZ(-48px);
+  filter: blur(26px);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.holo-card[data-tier="legend"] .card-aura {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 206, 94, 0.65), rgba(196, 43, 30, 0.38), transparent 76%);
+}
+.holo-card[data-tier="rare"] .card-aura {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(215, 232, 255, 0.52), rgba(196, 43, 30, 0.42), transparent 76%);
+}
+.holo-card[data-tier="common"] .card-aura {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(243, 234, 216, 0.35), rgba(88, 128, 118, 0.25), transparent 76%);
+}
+
+/* 卡内有界视窗壳 (作为 .holo-card preserve-3d 舞台下的扁平层 Z=0px，严禁自身再设 preserve-3d 以免被内部 mix-blend-mode 打乱深度排序！) */
+.card-shell {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  transform: translateZ(0px);
+  background: #0d0f14;
+  box-shadow:
+    0 24px 52px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(223, 179, 87, 0.35);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Layer 1: 水墨意境底图层 (深景深视差位移) */
+.layer-bg {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  object-fit: cover;
+  transform: translate3d(calc(var(--ryn) * -0.55px), calc(var(--rxn) * 0.55px), 0) scale(1.04);
+  filter: contrast(1.05) saturate(1.08);
+  pointer-events: none;
+}
+
+/* 水墨背景层上的镭射全息基底（在卡框下方、背景上方发光，既绚丽又绝不糊住前景人物五官！） */
+.foil-stack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* 工艺 1：彩虹光栅 (Rainbow Holo Beam + 线性微米衍射条纹) */
+.foil-rainbow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image:
+    repeating-linear-gradient(
+      calc(112deg + var(--ry) * 0.8),
+      rgba(255, 255, 255, 0.16) 0px,
+      rgba(255, 255, 255, 0.16) 1.5px,
+      transparent 1.5px,
+      transparent 4.5px
+    ),
+    repeating-linear-gradient(
+      calc(125deg + var(--rx) * 0.6),
+      #ff295e 0%,
+      #ff981f 14%,
+      #fff047 28%,
+      #1ff09d 42%,
+      #22c5ff 57%,
+      #8b52ff 72%,
+      #ff33c4 86%,
+      #ff295e 100%
+    );
+  background-size: 100% 100%, 340% 340%;
+  background-position: center, var(--posx) var(--posy);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.92) contrast(1.38) saturate(1.55);
+  -webkit-mask-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgba(0, 0, 0, 0.96) 6%,
+    rgba(0, 0, 0, 0.58) 42%,
+    rgba(0, 0, 0, 0.14) 84%
+  );
+  mask-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgba(0, 0, 0, 0.96) 6%,
+    rgba(0, 0, 0, 0.58) 42%,
+    rgba(0, 0, 0, 0.14) 84%
+  );
+  transition: opacity 0.25s ease;
+}
+
+/* 工艺 2：璀璨闪粉 (双层反向视差星尘微晶高频爆闪) */
+.foil-glitter {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image: var(--glitter-tex-a), var(--glitter-tex-b),
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 240, 185, 0.72) 0%, rgba(255, 165, 85, 0.24) 38%, transparent 72%);
+  background-size: 210px 210px, 175px 175px, 100% 100%;
+  background-position:
+    calc(var(--posx) * 1.35) calc(var(--posy) * 1.35),
+    calc(100% - var(--posx) * 1.15) calc(100% - var(--posy) * 1.15),
+    center;
+  mix-blend-mode: color-dodge;
+  filter: contrast(1.75) brightness(1.12);
+  -webkit-mask-image: radial-gradient(
+    circle at var(--mx) var(--my),
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.65) 45%,
+    rgba(0, 0, 0, 0.08) 85%
+  );
+  mask-image: radial-gradient(
+    circle at var(--mx) var(--my),
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.65) 45%,
+    rgba(0, 0, 0, 0.08) 85%
+  );
+  transition: opacity 0.25s ease;
+}
+
+/* 工艺 3：水波纹镭射 (东方青海波水墨涟漪 + 全息圆锥干涉光泽) */
+.foil-ripple {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image:
+    var(--ripple-tex),
+    repeating-radial-gradient(
+      circle at var(--mx) var(--my),
+      rgba(105, 255, 224, 0.26) 0px,
+      rgba(255, 212, 118, 0.24) 16px,
+      rgba(168, 128, 255, 0.24) 32px,
+      rgba(105, 255, 224, 0.26) 48px
+    ),
+    conic-gradient(
+      from var(--angle) at var(--mx) var(--my),
+      #42f5d4, #ffe17d, #ff6b8b, #8c7bff, #42c8f5, #42f5d4
+    );
+  background-size: 160px 160px, 200% 200%, 100% 100%;
+  background-position:
+    calc(var(--posx) * 0.6) calc(var(--posy) * 0.6),
+    center,
+    center;
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.86) contrast(1.32) saturate(1.35);
+  -webkit-mask-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgba(0, 0, 0, 0.92) 10%,
+    rgba(0, 0, 0, 0.45) 55%,
+    rgba(0, 0, 0, 0.10) 92%
+  );
+  mask-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgba(0, 0, 0, 0.92) 10%,
+    rgba(0, 0, 0, 0.45) 55%,
+    rgba(0, 0, 0, 0.10) 92%
+  );
+  transition: opacity 0.25s ease;
+}
+
+/* 按激活的工艺模式点亮对应光学层 */
+.stage[data-holo="master"] .holo-card[data-tier="legend"] .foil-rainbow { opacity: calc(0.76 * var(--o)); }
+.stage[data-holo="master"] .holo-card[data-tier="legend"] .foil-glitter { opacity: calc(0.88 * var(--o)); }
+.stage[data-holo="master"] .holo-card[data-tier="legend"] .foil-ripple  { opacity: calc(0.46 * var(--o)); }
+
+.stage[data-holo="master"] .holo-card[data-tier="rare"] .foil-rainbow { opacity: calc(0.82 * var(--o)); }
+.stage[data-holo="master"] .holo-card[data-tier="rare"] .foil-glitter { opacity: calc(0.45 * var(--o)); }
+.stage[data-holo="master"] .holo-card[data-tier="rare"] .foil-ripple  { opacity: calc(0.25 * var(--o)); }
+
+.stage[data-holo="master"] .holo-card[data-tier="common"] .foil-ripple  { opacity: calc(0.68 * var(--o)); }
+.stage[data-holo="master"] .holo-card[data-tier="common"] .foil-rainbow { opacity: calc(0.24 * var(--o)); }
+
+.stage[data-holo="rainbow"] .foil-rainbow { opacity: calc(0.92 * var(--o)) !important; }
+.stage[data-holo="glitter"] .foil-glitter { opacity: calc(0.96 * var(--o)) !important; }
+.stage[data-holo="ripple"]  .foil-ripple  { opacity: calc(0.90 * var(--o)) !important; }
+
+/* Layer 2: 原创国风镂空卡框层 (扁平层 Z = 10px，严禁自身设 preserve-3d) */
+.layer-frame-wrap {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(10px);
+  pointer-events: none;
+  z-index: 6;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.layer-frame {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+}
+
+/* 卡框上的金属烫金/错银高光层（使用卡框图像自身做 mask-image，仅在金属边框上闪耀彩虹与镀金镜面反光！） */
+.frame-foil-sheen {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      calc(118deg + var(--ry) * 1.6),
+      transparent 18%,
+      rgba(255, 236, 170, 0.85) 36%,
+      rgba(120, 238, 255, 0.65) 44%,
+      rgba(255, 145, 215, 0.65) 52%,
+      rgba(255, 244, 195, 0.88) 60%,
+      transparent 78%
+    );
+  background-size: 240% 240%;
+  background-position: var(--posx) var(--posy);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.74 * var(--o));
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* 卡面铭牌区与古篆朱印（无外框，直接镌刻在 NB3 原创卡框自带的黑曜石座 / 红漆错银座 / 宣纸卷轴上！） */
+.card-meta-plaque {
+  position: absolute;
+  left: 19%;
+  right: 19%;
+  bottom: 8.6%;
+  height: 9.8%;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transform: translateZ(52px);
+  z-index: 22;
+  pointer-events: none;
+}
+.holo-card[data-tier="rare"] .card-meta-plaque {
+  left: 17%;
+  right: 17%;
+  bottom: 11.2%;
+  height: 11%;
+}
+.holo-card[data-tier="common"] .card-meta-plaque {
+  left: 15%;
+  right: 15%;
+  bottom: 10.6%;
+  height: 12%;
+  color: #181510;
+}
+
+.hero-name-group {
+  display: flex;
+  flex-direction: column;
+}
+.hero-name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  line-height: 1.15;
+  background: linear-gradient(120deg, #fff6d6 0%, #dfb357 48%, #fff8e2 70%, #c8912c 100%);
+  background-size: 200% 200%;
+  background-position: var(--posx) var(--posy);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.holo-card[data-tier="rare"] .hero-name {
+  background: linear-gradient(120deg, #ffffff 0%, #bfd6f2 48%, #ffffff 72%, #8aa6c9 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.holo-card[data-tier="common"] .hero-name {
+  background: none;
+  -webkit-text-fill-color: #191612;
+  color: #191612;
+}
+
+.hero-epithet {
+  font-size: 11px;
+  letter-spacing: 2.5px;
+  color: rgba(243, 234, 216, 0.82);
+  margin-top: 2px;
+}
+.holo-card[data-tier="common"] .hero-epithet {
+  color: #4f4639;
+}
+
+.hero-seal-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-stats {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--gold-bright);
+  text-align: right;
+  line-height: 1.3;
+}
+.holo-card[data-tier="rare"] .hero-stats { color: #e2eeff; }
+.holo-card[data-tier="common"] .hero-stats { color: #6b221a; }
+
+.card-stamp {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: #b8291e;
+  border: 1px solid #ff9e8e;
+  color: #fff6ea;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* ============= Layer 3: 悬空破框人物层 (扁平层 Z = 48px，真正在卡框 Z=10px 正前方悬空破框！) ============= */
+.layer-popout-wrap {
+  position: absolute;
+  inset: -6% -15% 19% -15%;
+  transform: translate3d(calc(var(--ryn) * 0.72px), calc(var(--rxn) * -0.72px), 48px);
+  pointer-events: none;
+  z-index: 15;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.layer-popout {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center 44%;
+  display: block;
+  /* 动态立体接触投影：随倾斜角反向偏移，让人物真正悬空浮在卡框前方！ */
+  filter:
+    drop-shadow(calc(var(--ryn) * -1.05px) calc(15px + var(--rxn) * 1.05px) 16px rgba(0, 0, 0, 0.75))
+    contrast(1.03);
+}
+
+/* 破框人物的柔和金属武器轮廓高光 (使用人物自身 PNG alpha 做遮罩，仅低透明度柔光扫过刀刃与甲胄，保护脸部不过曝！) */
+.popout-rim-glint {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--mx) var(--my),
+    rgba(255, 244, 204, 0.36) 0%,
+    rgba(135, 225, 255, 0.16) 28%,
+    transparent 58%
+  );
+  mix-blend-mode: plus-lighter;
+  opacity: calc(0.55 * var(--o));
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center 44%;
+  mask-position: center 44%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* ============= 3D 爆炸分层拆解检视态 (Exploded View) ============= */
+.stage.exploded .card-slot:not(.is-active) {
+  opacity: 0.08 !important;
+  filter: blur(2px) brightness(0.4);
+}
+.stage.exploded .holo-card {
+  transform: rotateX(10deg) rotateY(26deg) !important;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.stage.exploded .card-shell {
+  transform: translate3d(-86px, 20px, -75px);
+}
+.stage.exploded .layer-frame-wrap {
+  transform: translate3d(0px, 0px, 12px);
+}
+.stage.exploded .layer-popout-wrap {
+  transform: translate3d(88px, -22px, 96px) scale(1.03);
+}
+
+.exploded-label {
+  position: absolute;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(10, 11, 15, 0.94);
+  border: 1.2px solid var(--gold-bright);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
+  color: var(--gold-bright);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+  z-index: 30;
+}
+.stage.exploded .exploded-label {
+  opacity: 1;
+}
+.lbl-bg    { left: -124px; top: 18%; transform: translateZ(36px); }
+.lbl-frame { left: -46px; bottom: 6%; transform: translateZ(36px); }
+.lbl-char  { right: -116px; top: 38%; transform: translateZ(108px); }
+
+/* ============= 柔和国风鎏金同心受光牵引指示圈（纯圆环无箭头） ============= */
+.light-guide-orb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 46px;
+  pointer-events: none;
+  z-index: 38;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  will-change: transform, opacity;
+}
+.light-guide-orb .orb-ring {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 232, 166, 0.88);
+  background: radial-gradient(circle, rgba(255, 232, 166, 0.20) 0%, rgba(196, 43, 30, 0.12) 62%, transparent 100%);
+  box-shadow:
+    0 0 0 1px rgba(8, 9, 12, 0.42),
+    0 0 22px rgba(223, 179, 87, 0.68),
+    inset 0 0 12px rgba(255, 232, 166, 0.36);
+}
+.light-guide-orb .orb-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 206, 128, 0.82);
+  box-shadow: 0 0 16px rgba(196, 43, 30, 0.48);
+  transform-origin: center;
+}
+.light-guide-orb .orb-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffe399 55%, rgba(223, 179, 87, 0) 100%);
+  box-shadow: 0 0 12px rgba(255, 240, 185, 0.96);
+}
+
+/* ============= 前 2 秒开场钩子：NB3 原图一致性对比 & 三层飞入破框聚拢 ============= */
+.intro-banner {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  max-width: min(860px, 92vw);
+  padding: 7px 22px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(184, 41, 30, 0.94), rgba(24, 20, 15, 0.96), rgba(184, 41, 30, 0.94));
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.75), 0 0 24px rgba(223, 179, 87, 0.45);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 1.2px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.intro-banner.visible {
+  opacity: 1;
+}
+
+.intro-poses-fan {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: radial-gradient(circle at 50% 50%, rgba(12, 13, 18, 0.80), rgba(6, 7, 10, 0.95));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.42s ease;
+}
+.intro-poses-fan.visible {
+  opacity: 1;
+}
+.intro-fan-card {
+  width: 248px;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.88), 0 0 30px rgba(223, 179, 87, 0.38);
+  position: relative;
+  transform: translateY(24px) scale(0.92);
+  transition: transform 0.55s cubic-bezier(0.2, 1, 0.3, 1);
+}
+.intro-poses-fan.visible .intro-fan-card:nth-child(1) { transform: rotate(-8deg) translate(-12px, 8px) scale(0.96); }
+.intro-poses-fan.visible .intro-fan-card:nth-child(2) { transform: rotate(0deg) translateY(-10px) scale(1.05); z-index: 2; }
+.intro-poses-fan.visible .intro-fan-card:nth-child(3) { transform: rotate(8deg) translate(12px, 8px) scale(0.96); }
+.intro-fan-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.intro-fan-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, transparent, rgba(6, 7, 10, 0.95));
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 1.5px;
+}
+
+/* 底栏切换器与角标 */
+.bottombar {
+  grid-column: 1 / -1;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  border-top: 1px solid rgba(223, 179, 87, 0.16);
+  background: linear-gradient(0deg, rgba(8, 9, 12, 0.95), rgba(8, 9, 12, 0.45));
+}
+
+.bottom-center-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.center-credit {
+  font-size: 10.5px;
+  color: rgba(243, 234, 216, 0.72);
+  letter-spacing: 1px;
+}
+
+.hero-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 179, 87, 0.24);
+  background: rgba(20, 22, 28, 0.85);
+  color: var(--xuan-white);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.hero-tab .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.hero-tab[data-hero="guanyu"] .dot { background: #ffd463; box-shadow: 0 0 8px #ffd463; }
+.hero-tab[data-hero="zhaoyun"] .dot { background: #d6e8ff; box-shadow: 0 0 8px #ff5342; }
+.hero-tab[data-hero="zhugeliang"] .dot { background: #e8dec6; }
+
+.hero-tab.active, .hero-tab:hover {
+  border-color: var(--gold-bright);
+  background: linear-gradient(135deg, rgba(196, 43, 30, 0.45), rgba(223, 179, 87, 0.30));
+  color: var(--gold-bright);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.nb3-watermark {
+  position: fixed;
+  right: max(28px, calc((100vw - 1420px) / 2));
+  bottom: 18px;
+  z-index: 30;
+  font-size: 12px;
+  color: rgba(243, 234, 216, 0.86);
+  letter-spacing: 1.2px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: rgba(10, 11, 15, 0.85);
+  border: 1px solid rgba(223, 179, 87, 0.34);
+}
+
+/* 原图高清放大模态框 */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(5, 6, 9, 0.88);
+  backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 14px;
+  cursor: zoom-out;
+}
+.lightbox.open { display: flex; }
+.lightbox img {
+  max-height: 80vh;
+  max-width: 86vw;
+  border-radius: 12px;
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 24px 64px rgba(0,0,0,0.9);
+}
+.lightbox-caption {
+  font-size: 14px;
+  color: var(--gold-bright);
+  letter-spacing: 2px;
+}
+
+/* 响应式窄屏适配 */
+@media (max-width: 1180px) {
+  .stage {
+    grid-template-columns: 1fr;
+  }
+  .side-panel {
+    display: none;
+  }
+  .stage-subtitle, .top-actions {
+    display: none;
+  }
+  .topbar {
+    justify-content: center;
+  }
+  .nb3-watermark {
+    right: 24px;
+    top: 14px;
+    bottom: auto;
+    transform: none;
+    font-size: 11px;
+  }
+}
+
+/* 原生 9:16 高分竖屏视口 (1080x1920) 殿堂级专属排版：主卡 63:88 巨幅居中 + 下方双栏原图/工艺展柜 + 零重叠零裁字 */
+@media (max-width: 1180px) and (min-height: 1280px) {
+  .stage {
+    padding: 0 36px;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 92px 1fr auto 124px;
+    column-gap: 20px;
+  }
+
+  .topbar {
+    padding: 0 8px;
+  }
+  .seal-stamp {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+  .stage-title {
+    font-size: 32px;
+    letter-spacing: 4px;
+  }
+
+  .nb3-watermark {
+    top: 26px;
+    right: 40px;
+    bottom: auto;
+    transform: none;
+    font-size: 13.5px;
+    padding: 7px 14px;
+  }
+
+  .intro-banner {
+    top: 108px;
+    max-width: 960px;
+    font-size: 18px;
+    padding: 9px 26px;
+  }
+
+  .intro-poses-fan {
+    gap: 24px;
+  }
+  .intro-fan-card {
+    width: 282px;
+    border-radius: 16px;
+  }
+  .intro-fan-caption {
+    font-size: 15px;
+    padding: 11px 12px;
+  }
+
+  .center-arena {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .arena-header-pill {
+    max-width: 940px;
+    font-size: 16.5px;
+    padding: 8px 22px;
+    margin-bottom: 28px;
+    gap: 12px;
+  }
+  .rarity-chip {
+    font-size: 15.5px;
+    padding: 3px 13px;
+  }
+
+  /* 竖屏单卡聚焦模式：552x771 (63:88) 巨幅主卡震撼居中 */
+  .cards-deck.mode-focus .card-slot {
+    width: 552px;
+  }
+  .cards-deck.mode-focus .card-slot.is-prev {
+    transform: translate3d(-336px, 20px, -220px) rotateY(24deg) scale(0.55);
+  }
+  .cards-deck.mode-focus .card-slot.is-next {
+    transform: translate3d(336px, 20px, -220px) rotateY(-24deg) scale(0.55);
+  }
+  .cards-deck.mode-focus .hero-name {
+    font-size: 29px;
+    letter-spacing: 5px;
+  }
+  .cards-deck.mode-focus .hero-epithet {
+    font-size: 15px;
+    letter-spacing: 3px;
+  }
+  .cards-deck.mode-focus .hero-stats {
+    font-size: 14.5px;
+  }
+  .cards-deck.mode-focus .card-stamp {
+    width: 40px;
+    height: 40px;
+    font-size: 13.5px;
+  }
+
+  .exploded-label {
+    font-size: 14px;
+    padding: 5px 13px;
+  }
+  .lbl-bg    { left: -102px; top: 18%; }
+  .lbl-frame { left: -24px; bottom: 5%; }
+  .lbl-char  { right: -92px; top: 40%; }
+
+  /* 竖屏三杰同台全景模式：282px × 3 扇形并列总宽 ~810px，连右侧诸葛亮破框羽扇都留足宽裕呼吸边距 */
+  .cards-deck.mode-trio {
+    margin-top: 34px;
+  }
+  .cards-deck.mode-trio .card-slot {
+    width: 282px;
+  }
+  .cards-deck.mode-trio .card-slot:nth-child(1) {
+    transform: translate3d(28px, 14px, -28px) rotateZ(-4deg);
+  }
+  .cards-deck.mode-trio .card-slot:nth-child(2) {
+    transform: translate3d(0px, -10px, 28px) scale(1.05);
+  }
+  .cards-deck.mode-trio .card-slot:nth-child(3) {
+    transform: translate3d(-28px, 14px, -28px) rotateZ(4deg);
+  }
+  .cards-deck.mode-trio .hero-name {
+    font-size: 17.5px;
+    letter-spacing: 2px;
+  }
+  .cards-deck.mode-trio .hero-epithet {
+    font-size: 9.5px;
+  }
+  .cards-deck.mode-trio .hero-stats {
+    font-size: 9.5px;
+  }
+  .cards-deck.mode-trio .card-stamp {
+    width: 24px;
+    height: 24px;
+    font-size: 8.5px;
+  }
+
+  .light-guide-orb {
+    width: 58px;
+    height: 58px;
+  }
+
+  /* 竖屏下方双栏对称展柜：左为 NB3 三姿态原图一致性画廊，右为三重镭射工艺实时指示 */
+  .side-panel {
+    display: flex;
+    grid-row: 3;
+    padding: 0 4px 20px;
+    justify-content: stretch;
+  }
+  .stage > aside.side-panel:nth-of-type(1) {
+    grid-column: 1;
+  }
+  .stage > aside.side-panel:nth-of-type(2) {
+    grid-column: 2;
+  }
+  .side-panel .panel-card {
+    height: 100%;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .side-panel .panel-card:nth-child(2) {
+    display: none;
+  }
+  .panel-heading {
+    font-size: 15.5px;
+    margin-bottom: 12px;
+    padding-bottom: 9px;
+  }
+  .badge-mini {
+    font-size: 12px;
+    padding: 3px 9px;
+  }
+  .consistency-strip {
+    gap: 10px;
+  }
+  .pose-thumb .pose-tag {
+    font-size: 11.5px;
+    padding: 4px 2px;
+  }
+  .holo-modes {
+    gap: 9px;
+  }
+  .holo-btn {
+    font-size: 14px;
+    padding: 9px 13px;
+  }
+  .holo-btn .swatch {
+    width: 18px;
+    height: 18px;
+  }
+
+  .bottombar {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+  .bottom-center-stack {
+    gap: 8px;
+  }
+  .hero-switcher {
+    gap: 14px;
+  }
+  .hero-tab {
+    font-size: 16.5px;
+    padding: 9px 22px;
+  }
+  .hero-tab .dot {
+    width: 10px;
+    height: 10px;
+  }
+  .center-credit {
+    font-size: 13.5px;
+  }
+}

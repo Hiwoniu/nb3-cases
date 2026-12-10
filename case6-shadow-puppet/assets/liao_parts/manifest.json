@@ -1,0 +1,119 @@
+[
+  {
+    "index": 1,
+    "file": "part_01.png",
+    "bbox": [
+      76,
+      77,
+      743,
+      909
+    ],
+    "width": 667,
+    "height": 832,
+    "area": 200019
+  },
+  {
+    "index": 2,
+    "file": "part_02.png",
+    "bbox": [
+      1116,
+      70,
+      1688,
+      878
+    ],
+    "width": 572,
+    "height": 808,
+    "area": 171903
+  },
+  {
+    "index": 3,
+    "file": "part_03.png",
+    "bbox": [
+      690,
+      202,
+      1089,
+      800
+    ],
+    "width": 399,
+    "height": 598,
+    "area": 151970
+  },
+  {
+    "index": 4,
+    "file": "part_04.png",
+    "bbox": [
+      216,
+      898,
+      463,
+      1334
+    ],
+    "width": 247,
+    "height": 436,
+    "area": 64156
+  },
+  {
+    "index": 5,
+    "file": "part_05.png",
+    "bbox": [
+      1039,
+      878,
+      1679,
+      1608
+    ],
+    "width": 640,
+    "height": 730,
+    "area": 264486
+  },
+  {
+    "index": 6,
+    "file": "part_06.png",
+    "bbox": [
+      606,
+      1028,
+      939,
+      1303
+    ],
+    "width": 333,
+    "height": 275,
+    "area": 35603
+  },
+  {
+    "index": 7,
+    "file": "part_07.png",
+    "bbox": [
+      83,
+      1471,
+      397,
+      2253
+    ],
+    "width": 314,
+    "height": 782,
+    "area": 140743
+  },
+  {
+    "index": 8,
+    "file": "part_08.png",
+    "bbox": [
+      475,
+      1468,
+      906,
+      2269
+    ],
+    "width": 431,
+    "height": 801,
+    "area": 174315
+  },
+  {
+    "index": 9,
+    "file": "part_09.png",
+    "bbox": [
+      837,
+      1659,
+      1700,
+      1863
+    ],
+    "width": 863,
+    "height": 204,
+    "area": 52844
+  }
+]

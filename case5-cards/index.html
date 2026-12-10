@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>三国水墨重彩 · 3D破框镭射闪卡 | Nano Banana 3</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 前 2 秒吸睛开场：NB3 同一人物多姿态一致性原图扇形揭示 -->
+  <div id="introBanner" class="intro-banner">Nano Banana 3 · 同一人物多图风格一致 × 透明破框分层</div>
+  <div id="introPosesFan" class="intro-poses-fan">
+    <div class="intro-fan-card">
+      <img id="fanImg1" alt="关羽姿态一" />
+      <div class="intro-fan-caption">NB3 原图① · 静立初阶</div>
+    </div>
+    <div class="intro-fan-card">
+      <img id="fanImg2" alt="关羽姿态二" />
+      <div class="intro-fan-caption">NB3 变体② · 破框纯色分层</div>
+    </div>
+    <div class="intro-fan-card">
+      <img id="fanImg3" alt="关羽姿态三" />
+      <div class="intro-fan-caption">NB3 变体③ · 夜读春秋</div>
+    </div>
+  </div>
+
+  <main id="stage" class="stage" data-rarity="legend" data-holo="master">
+    <div class="stage-ambient"></div>
+
+    <!-- 顶栏：左印章副标 | 正中烫金主标题（9:16 竖屏严格居中不裁字） | 右交互按钮 -->
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="seal-stamp">三國<br/>閃卡</span>
+        <span class="stage-subtitle">63:88 典藏比例 · 原创烫金卡框</span>
+      </div>
+      <h1 class="stage-title">三国水墨 · 破框镭射闪卡</h1>
+      <div class="top-actions">
+        <button id="btnReplayIntro" class="pill-btn" type="button">原图对比</button>
+        <button id="btnExplode" class="pill-btn" type="button">3D 拆解</button>
+        <button id="btnTrioView" class="pill-btn" type="button">三杰并列</button>
+        <button id="btnAutoTour" class="pill-btn" type="button">炫光巡礼</button>
+      </div>
+    </header>
+
+    <!-- 左翼：NB3 多姿态一致性与三层透明拆解溯源 -->
+    <aside class="side-panel">
+      <section class="panel-card">
+        <div class="panel-heading">
+          <span>同一人物多姿态一致</span>
+          <span class="badge-mini">NB3 2K 原图</span>
+        </div>
+        <div id="consistencyStrip" class="consistency-strip"></div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-heading">
+          <span>三层独立素材视差结构</span>
+          <span class="badge-mini">真透明 PNG</span>
+        </div>
+        <div id="layerBreakdown" class="layer-breakdown"></div>
+      </section>
+    </aside>
+
+    <!-- 中心主舞台（9:16 竖屏居中黄金带） -->
+    <section id="centerArena" class="center-arena">
+      <div class="arena-header-pill">
+        <span id="arenaTierChip" class="rarity-chip" data-tier="legend">传说 · 神威 SSR</span>
+        <span id="arenaCraftText">复合工艺：彩虹光栅 + 璀璨闪粉 + 水波全息</span>
+      </div>
+
+      <div id="cardsDeck" class="cards-deck mode-focus"></div>
+
+      <!-- 柔和国风鎏金同心受光牵引指示圈（纯圆环无箭头，体现实时光源与3D倾角牵引） -->
+      <div id="lightGuideOrb" class="light-guide-orb" aria-hidden="true">
+        <span class="orb-ripple"></span>
+        <span class="orb-ring"></span>
+        <span class="orb-core"></span>
+      </div>
+    </section>
+
+    <!-- 右翼：三重镭射反光工艺控制台 -->
+    <aside class="side-panel">
+      <section class="panel-card">
+        <div class="panel-heading">
+          <span>镭射全息反光工艺</span>
+          <span class="badge-mini">CSS 光学混合</span>
+        </div>
+        <div class="holo-modes">
+          <button class="holo-btn active" data-mode="master" type="button">
+            <span>按稀有度复合全开（默认）</span>
+            <span class="swatch swatch-master"></span>
+          </button>
+          <button class="holo-btn" data-mode="rainbow" type="button">
+            <span>① 彩虹光栅（线性衍射光谱）</span>
+            <span class="swatch swatch-rainbow"></span>
+          </button>
+          <button class="holo-btn" data-mode="glitter" type="button">
+            <span>② 璀璨闪粉（双层视差星尘）</span>
+            <span class="swatch swatch-glitter"></span>
+          </button>
+          <button class="holo-btn" data-mode="ripple" type="button">
+            <span>③ 水波纹镭射（青海波干涉）</span>
+            <span class="swatch swatch-ripple"></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-heading">
+          <span>实时 3D 倾角与光源传感</span>
+        </div>
+        <div class="telemetry">
+          <div class="telemetry-item">俯仰角 Pitch<span id="valRx" class="telemetry-val">0.0°</span></div>
+          <div class="telemetry-item">偏航角 Yaw<span id="valRy" class="telemetry-val">0.0°</span></div>
+          <div class="telemetry-item">光谱入射角<span id="valAngle" class="telemetry-val">125°</span></div>
+          <div class="telemetry-item">出框视差深度<span class="telemetry-val">+44px / -26px</span></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 底栏：左右切换武将 + 中央署名（横竖双屏均完整居中可见） -->
+    <footer class="bottombar">
+      <div class="bottom-center-stack">
+        <div class="hero-switcher">
+          <button class="hero-tab active" data-index="0" data-hero="guanyu" type="button">
+            <span class="dot"></span>
+            <span>传说·关羽</span>
+          </button>
+          <button class="hero-tab" data-index="1" data-hero="zhaoyun" type="button">
+            <span class="dot"></span>
+            <span>稀有·赵云</span>
+          </button>
+          <button class="hero-tab" data-index="2" data-hero="zhugeliang" type="button">
+            <span class="dot"></span>
+            <span>普通·诸葛亮</span>
+          </button>
+        </div>
+        <div class="center-credit">素材由 Nano Banana 3 生成 · 同一人物多图一致 × 透明破框分层</div>
+      </div>
+    </footer>
+  </main>
+
+  <div class="nb3-watermark">素材由 Nano Banana 3 生成</div>
+
+  <!-- 原图高清检视弹窗 -->
+  <div id="lightbox" class="lightbox">
+    <img id="lightboxImg" alt="NB3 原图预览" />
+    <div id="lightboxCaption" class="lightbox-caption"></div>
+  </div>
+
+  <script src="./assets-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

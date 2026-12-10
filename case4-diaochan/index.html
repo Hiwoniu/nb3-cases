@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>貂蝉 · 月下回眸｜Nano Banana 3 分层立绘实时互动</title>
+  <style>
+    :root {
+      --ink: #0b090c;
+      --ink-panel: rgba(15, 12, 16, 0.76);
+      --paper: #f4efe6;
+      --paper-dim: rgba(244, 239, 230, 0.72);
+      --vermilion: #c93b2b;
+      --vermilion-glow: rgba(201, 59, 43, 0.45);
+      --gold: #dfb15b;
+      --gold-soft: rgba(223, 177, 91, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 45%, #1c1417 0%, #09070a 100%);
+      color: var(--paper);
+      font-family: "Songti SC", "STSong", "Kaiti SC", "STKaiti", "Noto Serif CJK SC", "PingFang SC", serif;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #stage-wrap {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: var(--ink);
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(223, 177, 91, 0.22);
+    }
+
+    canvas#stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Classical Guofeng Ornamental Frame Corners */
+    .corner {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.72;
+    }
+    .corner::before, .corner::after {
+      content: "";
+      position: absolute;
+      background: var(--gold);
+    }
+    .corner.tl { top: 14px; left: 14px; border-top: 1.5px solid var(--gold); border-left: 1.5px solid var(--gold); }
+    .corner.tr { top: 14px; right: 14px; border-top: 1.5px solid var(--gold); border-right: 1.5px solid var(--gold); }
+    .corner.bl { bottom: 14px; left: 14px; border-bottom: 1.5px solid var(--gold); border-left: 1.5px solid var(--gold); }
+    .corner.br { bottom: 14px; right: 14px; border-bottom: 1.5px solid var(--gold); border-right: 1.5px solid var(--gold); }
+
+    /* Top Title Plaque */
+    #header-plaque {
+      position: absolute;
+      top: 22px;
+      left: 28px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px 8px 12px;
+      background: linear-gradient(135deg, rgba(14, 11, 15, 0.82), rgba(26, 17, 20, 0.66));
+      border: 1px solid var(--gold-soft);
+      border-left: 3px solid var(--vermilion);
+      border-radius: 4px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .seal-stamp {
+      width: 30px;
+      height: 30px;
+      background: var(--vermilion);
+      color: var(--paper);
+      border: 1px solid rgba(244, 239, 230, 0.55);
+      border-radius: 3px;
+      font-size: 12px;
+      line-height: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      letter-spacing: 1px;
+      box-shadow: 0 2px 10px var(--vermilion-glow);
+    }
+
+    .title-group h1 {
+      font-size: clamp(14px, 1.35vw, 20px);
+      font-weight: 600;
+      letter-spacing: 3px;
+      color: var(--paper);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+
+    .title-group p {
+      font-size: clamp(10px, 0.82vw, 12px);
+      color: var(--gold);
+      letter-spacing: 1.5px;
+      margin-top: 2px;
+    }
+
+    /* Center-Top Dynamic Phase Banner (also visible inside 9:16 center crop!) */
+    #phase-banner {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      max-width: 560px;
+      padding: 6px 18px;
+      background: linear-gradient(90deg, rgba(14, 11, 15, 0.15), rgba(18, 13, 16, 0.88) 16%, rgba(18, 13, 16, 0.88) 84%, rgba(14, 11, 15, 0.15));
+      border-top: 1px solid rgba(223, 177, 91, 0.52);
+      border-bottom: 1px solid rgba(223, 177, 91, 0.52);
+      color: var(--paper);
+      font-size: clamp(11px, 0.92vw, 14px);
+      letter-spacing: 2px;
+      white-space: nowrap;
+      pointer-events: none;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #phase-banner .accent {
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    /* Bottom Control Bar */
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 28px;
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      transition: opacity 0.35s ease;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      background: var(--ink-panel);
+      color: var(--paper);
+      border: 1px solid rgba(223, 177, 91, 0.36);
+      padding: 7px 13px;
+      border-radius: 3px;
+      font-family: inherit;
+      font-size: clamp(11px, 0.85vw, 13px);
+      letter-spacing: 1.2px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: all 0.22s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--gold);
+      background: rgba(38, 25, 24, 0.88);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, rgba(201, 59, 43, 0.88), rgba(145, 34, 25, 0.92));
+      border-color: var(--gold);
+      color: #fff9f0;
+      box-shadow: 0 0 16px var(--vermilion-glow);
+    }
+
+    .ctrl-btn .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      display: inline-block;
+    }
+
+    /* Bottom-Right Mandatory NB3 Attribution */
+    #nb3-badge {
+      position: absolute;
+      bottom: 20px;
+      right: 28px;
+      z-index: 15;
+      padding: 6px 13px;
+      background: rgba(12, 10, 14, 0.75);
+      border: 1px solid rgba(223, 177, 91, 0.32);
+      border-radius: 3px;
+      font-size: clamp(10px, 0.8vw, 12px);
+      color: var(--paper-dim);
+      letter-spacing: 1.5px;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    #nb3-badge strong {
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    /* Subtle Center-Bottom Attribution Echo for 9:16 Vertical Crop Visibility */
+    #portrait-sub-credit {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      font-size: clamp(9px, 0.72vw, 11px);
+      color: rgba(244, 239, 230, 0.58);
+      letter-spacing: 2px;
+      pointer-events: none;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    body.portrait-stage #stage-wrap {
+      width: min(100vw, calc(100vh * 9 / 16));
+      height: min(100vh, calc(100vw * 16 / 9));
+      aspect-ratio: 9 / 16;
+    }
+    body.portrait-stage #header-plaque {
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px 6px 10px;
+      white-space: nowrap;
+    }
+    body.portrait-stage .title-group h1 {
+      font-size: 17px;
+    }
+    body.portrait-stage .title-group p {
+      font-size: 11px;
+    }
+    body.portrait-stage #phase-banner {
+      top: 76px;
+      max-width: 92%;
+      font-size: 13px;
+      padding: 5px 16px;
+      letter-spacing: 1.5px;
+    }
+    body.portrait-stage #controls {
+      bottom: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      justify-content: center;
+      flex-wrap: nowrap;
+      width: max-content;
+      max-width: 94%;
+      gap: 8px;
+    }
+    body.portrait-stage .ctrl-btn {
+      font-size: 12px;
+      padding: 6px 11px;
+      white-space: nowrap;
+    }
+    body.portrait-stage #nb3-badge {
+      bottom: 16px;
+      right: auto;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 12px;
+      padding: 5px 14px;
+    }
+    body.portrait-stage #portrait-sub-credit {
+      display: none;
+    }
+
+    body.clean-hud #controls,
+    body.clean-hud #header-plaque {
+      opacity: 0.92;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="stage" width="1920" height="1080"></canvas>
+
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <div id="header-plaque">
+      <div class="seal-stamp">貂蝉<br/>惊鸿</div>
+      <div class="title-group">
+        <h1>闭月回眸 · 实时分层立绘</h1>
+        <p>16组透明图层 · 遮挡补全 · 真半透明薄纱物理</p>
+      </div>
+    </div>
+
+    <div id="phase-banner">
+      <span class="accent">Nano Banana 3</span> · 2K 原图分层唤醒中
+    </div>
+
+    <div id="controls">
+      <button class="ctrl-btn" id="btn-explode" title="展开查看 NB3 拆解与补全的 16 组独立透明图层">
+        <span class="dot"></span>拆层透视 (16层)
+      </button>
+      <button class="ctrl-btn" id="btn-wink" title="触发单眼抛媚眼与嫣然微启微笑差分（也可直接点击貂蝉）">
+        抛媚眼 Wink
+      </button>
+      <button class="ctrl-btn" id="btn-orig" title="对比未经拆解的 Nano Banana 3 原始 2K 单张立绘">
+        对比 NB3 原图
+      </button>
+      <button class="ctrl-btn" id="btn-wind" title="切换夜风吹拂发丝、流苏耳坠与半透明薄纱的强度">
+        夜风：清风
+      </button>
+      <button class="ctrl-btn" id="btn-replay" title="重新播放「原图 → 16层金丝拆解 → 聚拢赋魂 → 抛媚眼」开场演绎">
+        重播开场演绎
+      </button>
+    </div>
+
+    <div id="portrait-sub-credit">素材由 Nano Banana 3 生成 · 2K 分层实时驱动</div>
+    <div id="nb3-badge">素材由 <strong>Nano Banana 3</strong> 生成</div>
+  </div>
+
+  <!-- Offline Base64 + Rigging Manifest Bundle (works seamlessly on local file protocol and local web server) -->
+  <script src="./assets-data.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const params = new URLSearchParams(window.location.search);
+      const isAutoplay = params.get("autoplay") === "1";
+      const isRecordMode = params.get("record") === "1";
+      const isPortrait = params.get("portrait") === "1" || (params.get("portrait") !== "0" && window.innerHeight > window.innerWidth * 1.05);
+      if (params.get("clean") === "1") {
+        document.body.classList.add("clean-hud");
+      }
+      if (isPortrait) {
+        document.body.classList.add("portrait-stage");
+      }
+
+      const CW = isPortrait ? 1080 : 1920;
+      const CH = isPortrait ? 1920 : 1080;
+      const SRC_W = 2720;
+      const SRC_H = 1530;
+      // In 16:9: 1920/2720 = 0.70588; In 9:16: fit height 1920/1530 = 1.2549 and center horizontally on Diaochan!
+      const SCALE = isPortrait ? (CH / SRC_H) : (CW / SRC_W);
+      const STAGE_OFFSET_X = isPortrait ? Math.round(CW * 0.5 - 1355 * SCALE) : 0;
+
+      const canvas = document.getElementById("stage");
+      canvas.width = CW;
+      canvas.height = CH;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const bannerEl = document.getElementById("phase-banner");
+      const btnExplode = document.getElementById("btn-explode");
+      const btnWink = document.getElementById("btn-wink");
+      const btnOrig = document.getElementById("btn-orig");
+      const btnWind = document.getElementById("btn-wind");
+      const btnReplay = document.getElementById("btn-replay");
+
+      // Offscreen canvases for sclera-masked iris rendering (sized generously for both 16:9 and 9:16 scales)
+      const offEyeL = document.createElement("canvas");
+      offEyeL.width = 240;
+      offEyeL.height = 150;
+      const ctxEyeL = offEyeL.getContext("2d");
+
+      const offEyeR = document.createElement("canvas");
+      offEyeR.width = 180;
+      offEyeR.height = 150;
+      const ctxEyeR = offEyeR.getContext("2d");
+
+      // Offscreen buffers for seamless zero-overlap alpha mesh deformation
+      const offRibbon = document.createElement("canvas");
+      const ctxRibbon = offRibbon.getContext("2d");
+      const offVertMesh = document.createElement("canvas");
+      const ctxVertMesh = offVertMesh.getContext("2d");
+
+      const manifest = window.NB3_CASE4_MANIFEST;
+      const b64Map = window.NB3_CASE4_DATA || {};
+      const images = {};
+      const partsById = {};
+
+      manifest.parts.forEach((p) => {
+        partsById[p.id] = p;
+      });
+
+      function loadImage(file) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = (err) => {
+            if (b64Map[file] && img.src !== b64Map[file]) {
+              img.src = b64Map[file];
+            } else {
+              reject(err);
+            }
+          };
+          // Prefer inline data URI first on file:// to guarantee zero CORS/taint issues and instant load
+          if (window.location.protocol === "file:" && b64Map[file]) {
+            img.src = b64Map[file];
+          } else {
+            img.src = b64Map[file] || ("./assets/" + file);
+          }
+        });
+      }
+
+      // 16 Logical Display Layers for Exploded X-Ray Showcase (4x4 spacious radial-grid layout, zero overlap!)
+      const EXPLODE_SLOTS = isPortrait ? [
+        // Portrait 1080x1920 4x4 grid (all 16 cards + tags strictly inside safe zone with generous margins!)
+        { id: "bg_courtyard",       label: "① 烛光庭院补全",   ox: -345, oy: -495, sc: 0.21 },
+        { id: "chest_collar",       label: "⑥ 衣襟呼吸层",     ox: -115, oy: -495, sc: 0.27 },
+        { id: "eye_white_L",        label: "⑧/⑨ 温润眼白底",   ox:  115, oy: -495, sc: 1.02 },
+        { id: "eyelid_open_L",      label: "⑫a 睁眼上眼睑",    ox:  345, oy: -495, sc: 0.66 },
+
+        { id: "ribbon_back_sheer",  label: "② 后景半透明纱",   ox: -345, oy: -165, sc: 0.23 },
+        { id: "body_hanfu",         label: "⑤ 露肩汉服补全",   ox: -115, oy: -165, sc: 0.25 },
+        { id: "iris_L",             label: "⑩/⑪ 琥珀瞳孔",     ox:  115, oy: -165, sc: 1.12 },
+        { id: "eyelid_closed_R",    label: "⑫c 闭眼抛媚眼",    ox:  345, oy: -165, sc: 0.76 },
+
+        { id: "back_hair_main",     label: "③ 后发主体补全",   ox: -345, oy:  165, sc: 0.21 },
+        { id: "face_base",          label: "⑦ 无五官补全脸底", ox: -115, oy:  165, sc: 0.40 },
+        { id: "mouth_parted",       label: "⑬ 微笑/微启唇",    ox:  115, oy:  165, sc: 0.82 },
+        { id: "front_bangs_crown",  label: "⑭a 云髻与刘海",    ox:  345, oy:  165, sc: 0.27 },
+
+        { id: "back_hair_strands",  label: "④ 后发飘逸分束",   ox: -345, oy:  495, sc: 0.24 },
+        { id: "ribbon_front_sheer", label: "⑯ 前景半透明纱",   ox: -115, oy:  495, sc: 0.25 },
+        { id: "side_lock_L",        label: "⑭b/c 左右垂鬓",    ox:  115, oy:  495, sc: 0.35 },
+        { id: "hairpin_tassel",     label: "⑮ 金玉流苏步摇",   ox:  345, oy:  495, sc: 0.38 }
+      ] : [
+        // Col 1 (Far Left, x = -660)
+        { id: "bg_courtyard",       label: "① 烛光庭院补全背景",     ox: -665, oy: -285, sc: 0.32 },
+        { id: "ribbon_back_sheer",  label: "② 后景真半透明薄纱披帛", ox: -665, oy:  -90, sc: 0.38 },
+        { id: "back_hair_main",     label: "③ 乌黑后发主体补全",     ox: -665, oy:  110, sc: 0.30 },
+        { id: "back_hair_strands",  label: "④ 后发外侧飘逸分束",     ox: -665, oy:  305, sc: 0.34 },
+        // Col 2 (Inner Left, x = -325)
+        { id: "chest_collar",       label: "⑥ 宣纸白朱红衣襟呼吸层", ox: -320, oy: -285, sc: 0.42 },
+        { id: "body_hanfu",         label: "⑤ 露肩改良汉服躯干补全", ox: -320, oy:  -80, sc: 0.36 },
+        { id: "face_base",          label: "⑦ 无五官无前发补全脸底", ox: -320, oy:  125, sc: 0.54 },
+        { id: "ribbon_front_sheer", label: "⑯ 前景真半透明薄纱披帛", ox: -320, oy:  310, sc: 0.40 },
+        // Col 3 (Inner Right, x = +320)
+        { id: "eye_white_L",        label: "⑧/⑨ 左右温润眼白底图",   ox:  320, oy: -295, sc: 1.35 },
+        { id: "iris_L",             label: "⑩/⑪ 左右琥珀瞳孔高光",   ox:  320, oy: -105, sc: 1.45 },
+        { id: "mouth_parted",       label: "⑬ 微笑/嫣然微启唇差分",  ox:  320, oy:   95, sc: 1.05 },
+        { id: "side_lock_L",        label: "⑭b/c 左右垂鬓飘逸发束",  ox:  320, oy:  295, sc: 0.46 },
+        // Col 4 (Far Right, x = +665)
+        { id: "eyelid_open_L",      label: "⑫a 睁眼上眼睑纤长睫毛",  ox:  665, oy: -295, sc: 0.85 },
+        { id: "eyelid_closed_R",    label: "⑫b/c 半眯与闭眼抛媚眼",  ox:  665, oy: -105, sc: 0.98 },
+        { id: "front_bangs_crown",  label: "⑭a 古典盘发云髻与刘海",  ox:  665, oy:   95, sc: 0.38 },
+        { id: "hairpin_tassel",     label: "⑮ 金玉三串流苏耳坠/步摇",ox:  665, oy:  295, sc: 0.52 }
+      ];
+      const explodeMap = {};
+      EXPLODE_SLOTS.forEach((s) => { explodeMap[s.id] = s; });
+
+      // Spring-Damper Pendulum Class for Hair Locks, Tassel Earrings & Hairpin
+      class SpringPendulum {
+        constructor(stiffness, damping, gravityWindScale) {
+          this.angle = 0;
+          this.vel = 0;
+          this.k = stiffness;
+          this.d = damping;
+          this.wScale = gravityWindScale;
+        }
+        step(dt, headAccelX, windForce) {
+          const targetForce = -headAccelX * 0.0022 + windForce * this.wScale;
+          const acc = -this.k * this.angle - this.d * this.vel + targetForce;
+          this.vel += acc * dt;
+          this.angle += this.vel * dt;
+          this.angle = Math.max(-0.32, Math.min(0.32, this.angle));
+        }
+      }
+
+      const pendEarringL = new SpringPendulum(42, 4.2, 1.15);
+      const pendEarringR = new SpringPendulum(46, 4.4, 1.05);
+      const pendHairpin  = new SpringPendulum(34, 3.6, 1.30);
+      const pendLockL    = new SpringPendulum(24, 3.1, 1.40);
+      const pendLockR    = new SpringPendulum(19, 2.7, 1.75);
+      const pendBackHair = new SpringPendulum(15, 2.5, 1.55);
+
+      // Ambient drifting crabapple petals & candle embers
+      const petals = Array.from({ length: 22 }, (_, i) => ({
+        x: ((i * 197) % CW),
+        y: ((i * 131) % CH),
+        r: 4 + (i % 5) * 1.6,
+        vx: -26 - (i % 4) * 12,
+        vy: 16 + (i % 5) * 7,
+        rot: (i * 0.7),
+        vrot: (i % 2 === 0 ? 1 : -1) * (0.8 + (i % 3) * 0.4),
+        alpha: 0.35 + (i % 4) * 0.14
+      }));
+
+      // Interactive & Timeline State
+      const state = {
+        startTime: performance.now(),
+        lastTime: performance.now(),
+        elapsed: 0,
+        pointerX: 0,      // normalized -1 .. +1 around Diaochan's face
+        pointerY: 0,
+        smoothX: 0,
+        smoothY: 0,
+        prevHeadX: 0,
+        userInteracting: false,
+        lastUserMoveTime: -999,
+
+        explodeMode: false,
+        explodeMix: 0,    // 0 = Live2D assembled, 1 = 16-layer exploded X-ray
+        showOriginal: false,
+        origMix: 1.0,     // starts at 1.0 showing NB3 original for first ~1.0s!
+        scanProgress: 0,
+
+        windLevel: 1,     // 1 = 清风, 2 = 劲风
+        blinkL: 0,        // 0 = open, 0.5 = half, 1.0 = closed
+        blinkR: 0,
+        mouthParted: 0,   // 0 = gentle smile, 1 = alluring parted smile
+        cheekBlush: 0,
+        headTiltExtra: 0,
+        cameraZoom: 1.0,
+
+        nextAutoBlink: 4.1,
+        activeBlinkTime: -1,
+        winkTimer: -1,
+        winkDuration: 1.90,
+        nextIdleWink: 10.2,
+        bannerKey: ""
+      };
+
+      function setBanner(key, html) {
+        if (state.bannerKey !== key) {
+          state.bannerKey = key;
+          bannerEl.innerHTML = html;
+        }
+      }
+
+      function easeInOutCubic(t) {
+        t = Math.max(0, Math.min(1, t));
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function easeOutBack(t) {
+        t = Math.max(0, Math.min(1, t));
+        const c1 = 1.45;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function triggerWink() {
+        state.winkTimer = 0;
+        // Gentle petal burst boost
+        petals.forEach((p, idx) => {
+          if (idx < 6) {
+            p.vx -= 25;
+          }
+        });
+      }
+
+      function replayOpening() {
+        state.startTime = performance.now();
+        state.elapsed = 0;
+        state.explodeMode = false;
+        state.showOriginal = false;
+        state.userInteracting = false;
+        state.winkTimer = -1;
+        state.activeBlinkTime = -1;
+        state.nextAutoBlink = 3.95;
+        state.nextIdleWink = 9.8;
+        btnExplode.classList.remove("active");
+        btnOrig.classList.remove("active");
+      }
+
+      // Pointer Events
+      canvas.addEventListener("pointermove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = (e.clientX - rect.left) / rect.width;   // 0..1
+        const cy = (e.clientY - rect.top) / rect.height;   // 0..1
+        // Face center in normalized canvas coords is ~(0.51, 0.32)
+        state.pointerX = Math.max(-1, Math.min(1, (cx - 0.50) * 2.1));
+        state.pointerY = Math.max(-1, Math.min(1, (cy - 0.34) * 2.2));
+        state.userInteracting = true;
+        state.lastUserMoveTime = state.elapsed;
+      });
+
+      canvas.addEventListener("pointerdown", () => {
+        if (isRecordMode && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+          replayOpening();
+          return;
+        }
+        if (!state.explodeMode && !state.showOriginal && state.elapsed > 3.5) {
+          triggerWink();
+        }
+      });
+
+      btnExplode.addEventListener("click", () => {
+        state.explodeMode = !state.explodeMode;
+        if (state.explodeMode) state.showOriginal = false;
+        btnExplode.classList.toggle("active", state.explodeMode);
+        btnOrig.classList.remove("active");
+      });
+
+      btnWink.addEventListener("click", () => {
+        state.explodeMode = false;
+        state.showOriginal = false;
+        btnExplode.classList.remove("active");
+        btnOrig.classList.remove("active");
+        triggerWink();
+      });
+
+      btnOrig.addEventListener("click", () => {
+        state.showOriginal = !state.showOriginal;
+        if (state.showOriginal) state.explodeMode = false;
+        btnOrig.classList.toggle("active", state.showOriginal);
+        btnExplode.classList.remove("active");
+      });
+
+      btnWind.addEventListener("click", () => {
+        state.windLevel = state.windLevel === 1 ? 2 : 1;
+        btnWind.textContent = state.windLevel === 1 ? "夜风：清风" : "夜风：流风";
+        btnWind.classList.toggle("active", state.windLevel === 2);
+      });
+
+      btnReplay.addEventListener("click", replayOpening);
+
+      // Draw horizontally sliced strip-mesh for natural bending hair locks & hairpin tassels (integer-row aligned offscreen buffer for zero seam & zero alpha double-bleed)
+      function drawVerticalBendingMesh(img, dx, dy, dw, dh, bendPx, wavePhase, waveAmp, hingeRatio = 0.0, slices = 48) {
+        const sw = img.naturalWidth;
+        const sh = img.naturalHeight;
+        const padX = Math.ceil(Math.abs(bendPx) + Math.abs(waveAmp) + 8);
+        const padY = Math.ceil(Math.abs(bendPx) * 0.1 + 4);
+        const bw = Math.max(1, Math.round(dw) + padX * 2);
+        const bh = Math.max(1, Math.round(dh) + padY * 2);
+        const innerW = Math.max(1, Math.round(dw));
+        const innerH = Math.max(1, Math.round(dh));
+
+        if (offVertMesh.width < bw || offVertMesh.height < bh) {
+          offVertMesh.width = Math.max(offVertMesh.width, bw + 32);
+          offVertMesh.height = Math.max(offVertMesh.height, bh + 32);
+        }
+        ctxVertMesh.clearRect(0, 0, bw, bh);
+
+        const effSlices = Math.max(slices, 48);
+        for (let i = 0; i < effSlices; i++) {
+          const y0 = Math.round((i * innerH) / effSlices);
+          const y1 = Math.round(((i + 1) * innerH) / effSlices);
+          const tHeight = y1 - y0;
+          if (tHeight <= 0) continue;
+
+          const t0 = (i + 0.5) / effSlices;
+          let flex = 0;
+          if (t0 > hingeRatio) {
+            const u = (t0 - hingeRatio) / (1 - hingeRatio);
+            flex = Math.pow(u, 1.72);
+          }
+          const flutter = flex * waveAmp * Math.sin(wavePhase - t0 * 3.8);
+          const offsetX = bendPx * flex + flutter;
+          const offsetY = -Math.abs(bendPx) * 0.08 * flex;
+
+          const sy0 = (y0 / innerH) * sh;
+          const sHeight = Math.max(1, ((y1 - y0) / innerH) * sh);
+          ctxVertMesh.drawImage(img, 0, sy0, sw, sHeight, padX + offsetX, padY + y0 + offsetY, innerW, tHeight);
+        }
+
+        ctx.drawImage(offVertMesh, 0, 0, bw, bh, dx - padX, dy - padY, dw + padX * 2, dh + padY * 2);
+      }
+
+      // Draw vertically sliced traveling wave mesh for translucent silk scarf ribbons (offscreen integer-column aligned so semi-transparent alpha NEVER double-blends or shows vertical seam lines!)
+      function drawHorizontalRibbonWave(img, dx, dy, dw, dh, time, ampY, freq, speed, slices = 96) {
+        const sw = img.naturalWidth;
+        const sh = img.naturalHeight;
+        const padY = Math.ceil(Math.abs(ampY) + 6);
+        const bw = Math.max(1, Math.round(dw));
+        const bh = Math.max(1, Math.round(dh) + padY * 2);
+
+        if (offRibbon.width < bw || offRibbon.height < bh) {
+          offRibbon.width = Math.max(offRibbon.width, bw + 32);
+          offRibbon.height = Math.max(offRibbon.height, bh + 32);
+        }
+        ctxRibbon.clearRect(0, 0, bw, bh);
+
+        for (let i = 0; i < slices; i++) {
+          const x0 = Math.round((i * bw) / slices);
+          const x1 = Math.round(((i + 1) * bw) / slices);
+          const tWidth = x1 - x0;
+          if (tWidth <= 0) continue;
+
+          const u = (i + 0.5) / slices;
+          // Anchor slightly calmer near shoulder center, billow freely toward both ends
+          const env = 0.35 + 0.65 * Math.pow(Math.abs(u - 0.48) * 2.0, 0.85);
+          const waveY = env * ampY * (
+            Math.sin(time * speed + u * freq) * 0.72 +
+            Math.cos(time * (speed * 1.43) - u * (freq * 1.6)) * 0.28
+          );
+
+          const sx0 = (x0 / bw) * sw;
+          const sWidth = Math.max(1, ((x1 - x0) / bw) * sw);
+          ctxRibbon.drawImage(img, sx0, 0, sWidth, sh, x0, padY + waveY, tWidth, bh - padY * 2);
+        }
+
+        ctx.drawImage(offRibbon, 0, 0, bw, bh, dx, dy - padY, dw, dh + padY * 2);
+      }
+
+      // Render Sclera + Clipped Moving Iris on offscreen canvas
+      function renderMaskedEye(offCtx, offCanvas, scleraPart, irisPart, irisOffsetX, irisOffsetY) {
+        offCtx.clearRect(0, 0, offCanvas.width, offCanvas.height);
+        const sw = scleraPart.w * SCALE;
+        const sh = scleraPart.h * SCALE;
+        const ox = 16;
+        const oy = 16;
+
+        offCtx.globalCompositeOperation = "source-over";
+        offCtx.drawImage(images[scleraPart.file], ox, oy, sw, sh);
+
+        // Clip iris strictly inside sclera alpha!
+        offCtx.globalCompositeOperation = "source-atop";
+        const ix = ox + (irisPart.x - scleraPart.x) * SCALE + irisOffsetX;
+        const iy = oy + (irisPart.y - scleraPart.y) * SCALE + irisOffsetY;
+        offCtx.drawImage(images[irisPart.file], ix, iy, irisPart.w * SCALE, irisPart.h * SCALE);
+        offCtx.globalCompositeOperation = "source-over";
+
+        return { ox, oy };
+      }
+
+      function updateState(now) {
+        const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+        state.lastTime = now;
+        state.elapsed = (now - state.startTime) / 1000;
+        const t = state.elapsed;
+
+        // Loop 18.5s director cycle seamlessly when ?autoplay=1 is set and user isn't manually overriding
+        const cycleT = isAutoplay && !state.userInteracting ? (t % 18.5) : t;
+
+        // --- Opening & Director Choreography ---
+        // 0.0 - 0.95s: NB3 Master 2K Original + Golden Scan Beam
+        // 0.95 - 3.25s: 16 Transparent Layers Explode Outward with Golden Bezier Rigging Threads
+        // 3.25 - 4.25s: Snap Together, Inject Soul + Double Blink
+        // 4.25 - 9.80s: Gaze Follow, 2.5D Head Turn, Breathing & Flowing Sheer Silk
+        // 9.80 - 13.6s: Close-up Zoom + Playful Right-Eye Wink & Parted Smile!
+        // 13.6 - 18.5s: Return to Full Courtyard Panorama, Gentle Breeze & Natural Blink
+        let targetOrig = state.showOriginal ? 1.0 : 0.0;
+        let targetExplode = state.explodeMode ? 1.0 : 0.0;
+        let targetZoom = 1.0;
+
+        if (!state.showOriginal && !state.explodeMode) {
+          if (cycleT < 0.95) {
+            targetOrig = 1.0;
+            targetExplode = 0.0;
+            state.scanProgress = cycleT / 0.95;
+            setBanner("orig", `<span class="accent">Nano Banana 3</span> · 2K 原始国风立绘`);
+          } else if (cycleT < 3.25) {
+            targetOrig = Math.max(0, 1 - (cycleT - 0.95) / 0.32);
+            const ep = Math.min(1, (cycleT - 1.0) / 0.85);
+            targetExplode = easeOutBack(ep);
+            setBanner("explode", `<span class="accent">NB3 拆解与遮挡补全</span> · 16 组透明图层 & 半透明薄纱`);
+          } else if (cycleT < 4.30) {
+            targetOrig = 0;
+            const cp = Math.min(1, (cycleT - 3.25) / 0.78);
+            targetExplode = 1.0 - easeInOutCubic(cp);
+            setBanner("merge", `<span class="accent">图层聚拢赋魂</span> · 注入骨骼物理与双目眨眼`);
+          } else if (cycleT >= 9.8 && cycleT < 13.6 && (!state.userInteracting || isAutoplay)) {
+            targetZoom = 1.13;
+            setBanner("wink", `<span class="accent">NB3 表情差分</span> · 单眼抛媚眼 Wink & 嫣然微启一笑`);
+          } else {
+            setBanner("live", `<span class="accent">Live2D 实时互动</span> · 视线转头跟随 · 点击触发抛媚眼`);
+          }
+        } else if (state.explodeMode) {
+          setBanner("manual_exp", `<span class="accent">16层拆解透视</span> · 无五官补全脸底 / 躯干补全 / 半透明薄纱`);
+        } else if (state.showOriginal) {
+          setBanner("manual_orig", `<span class="accent">NB3 原始母版</span> · 对比拆分前的完整 2K 原画`);
+        }
+
+        state.origMix += (targetOrig - state.origMix) * Math.min(1, dt * 11);
+        if (cycleT >= 0.95 && cycleT < 4.35 && !state.explodeMode && !state.showOriginal) {
+          state.explodeMix = targetExplode;
+        } else {
+          state.explodeMix += (targetExplode - state.explodeMix) * Math.min(1, dt * 7.5);
+        }
+        state.cameraZoom += (targetZoom - state.cameraZoom) * Math.min(1, dt * 3.2);
+
+        // Automated Virtual Gaze Cursor when user hasn't moved mouse recently (or in ?autoplay=1)
+        const idleMouse = !state.userInteracting || (t - state.lastUserMoveTime > 3.5);
+        let goalX = state.pointerX;
+        let goalY = state.pointerY;
+        if (idleMouse) {
+          if (cycleT < 4.2) {
+            goalX = 0.0;
+            goalY = 0.0;
+          } else if (cycleT < 9.8) {
+            // Smooth figure-8 gaze sweep from left candles to right moon blossoms
+            const u = (cycleT - 4.2) / 5.6;
+            goalX = Math.sin(u * Math.PI * 2.0) * 0.88;
+            goalY = Math.sin(u * Math.PI * 4.0) * 0.42 - 0.06;
+          } else if (cycleT < 13.6) {
+            // Look affectionately toward viewer with slight playful tilt during wink
+            goalX = -0.22 + Math.sin((cycleT - 9.8) * 1.6) * 0.18;
+            goalY = -0.14;
+          } else {
+            goalX = Math.sin(cycleT * 0.9) * 0.55;
+            goalY = Math.cos(cycleT * 0.7) * 0.25;
+          }
+        }
+
+        state.smoothX += (goalX - state.smoothX) * Math.min(1, dt * 5.4);
+        state.smoothY += (goalY - state.smoothY) * Math.min(1, dt * 5.4);
+
+        // Trigger choreographed blink right after reassembly (~4.0s) & periodic natural double blinks
+        if (Math.abs(cycleT - 4.05) < 0.04 && state.activeBlinkTime < 0) {
+          state.activeBlinkTime = 0;
+        }
+        if (t > state.nextAutoBlink && state.winkTimer < 0 && state.activeBlinkTime < 0) {
+          state.activeBlinkTime = 0;
+          state.nextAutoBlink = t + 2.8 + Math.random() * 2.1;
+        }
+
+        // Trigger choreographed Wink at ~10.0s in cycle, or periodic idle wink
+        if (Math.abs(cycleT - 10.05) < 0.04 && state.winkTimer < 0) {
+          triggerWink();
+        } else if (!isAutoplay && t > state.nextIdleWink && state.winkTimer < 0) {
+          triggerWink();
+          state.nextIdleWink = t + 8.5 + Math.random() * 3.0;
+        }
+
+        // Advance Natural Double Blink Curve (220ms sleek blink)
+        let doubleBlinkVal = 0;
+        if (state.activeBlinkTime >= 0) {
+          state.activeBlinkTime += dt;
+          const bd = 0.24;
+          if (state.activeBlinkTime >= bd) {
+            state.activeBlinkTime = -1;
+            doubleBlinkVal = 0;
+          } else {
+            const p = state.activeBlinkTime / bd;
+            doubleBlinkVal = p < 0.45 ? (p / 0.45) : (1 - (p - 0.45) / 0.55);
+          }
+        }
+
+        // Advance Playful Single-Eye Wink + Parted Smile + Blush Curve
+        let winkR = 0;
+        let winkSmile = 0;
+        let winkTilt = 0;
+        if (state.winkTimer >= 0) {
+          state.winkTimer += dt;
+          const wd = state.winkDuration;
+          if (state.winkTimer >= wd) {
+            state.winkTimer = -1;
+          } else {
+            const p = state.winkTimer / wd;
+            // Quick smooth close (0..0.18), playful hold (0.18..0.72), gentle open (0.72..1.0)
+            if (p < 0.18) winkR = easeInOutCubic(p / 0.18);
+            else if (p < 0.72) winkR = 1.0;
+            else winkR = 1.0 - easeInOutCubic((p - 0.72) / 0.28);
+
+            winkSmile = Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.88);
+            if (p > 0.75) winkSmile = 1.0 - easeInOutCubic((p - 0.75) / 0.25);
+            winkTilt = winkR * 0.052; // ~3.0 degrees playful head tilt!
+          }
+        }
+
+        state.blinkL = doubleBlinkVal;
+        state.blinkR = Math.max(doubleBlinkVal, winkR);
+        state.mouthParted += (winkSmile - state.mouthParted) * Math.min(1, dt * 12);
+        state.cheekBlush += (winkR - state.cheekBlush) * Math.min(1, dt * 8);
+        state.headTiltExtra += (winkTilt - state.headTiltExtra) * Math.min(1, dt * 9);
+
+        // Step Spring-Damper Physics for Hair & Tassel Jewelry
+        const curHeadX = state.smoothX * 15;
+        const headVelX = (curHeadX - state.prevHeadX) / Math.max(0.008, dt);
+        state.prevHeadX = curHeadX;
+
+        const wMult = state.windLevel === 2 ? 1.85 : 1.0;
+        const wind = wMult * (
+          Math.sin(t * 1.85) * 1.6 +
+          Math.sin(t * 3.10 + 1.1) * 0.75 +
+          0.55
+        );
+
+        pendEarringL.step(dt, headVelX, wind);
+        pendEarringR.step(dt, headVelX * 0.92, wind * 0.95);
+        pendHairpin.step(dt, headVelX * 1.08, wind * 1.1);
+        pendLockL.step(dt, headVelX * 0.85, wind);
+        pendLockR.step(dt, headVelX * 0.95, wind * 1.15);
+        pendBackHair.step(dt, headVelX * 0.55, wind * 1.05);
+
+        // Step Floating Petals
+        petals.forEach((pt) => {
+          pt.x += (pt.vx * wMult) * dt;
+          pt.y += (pt.vy + Math.sin(t * 2 + pt.rot) * 8) * dt;
+          pt.rot += pt.vrot * dt;
+          if (pt.x < -30 || pt.y > CH + 30) {
+            pt.x = CW + 20 + (Math.random() * 160);
+            pt.y = -20 + Math.random() * (CH * 0.65);
+          }
+        });
+      }
+
+      function drawPartRect(part) {
+        return {
+          x: part.x * SCALE + STAGE_OFFSET_X,
+          y: part.y * SCALE,
+          w: part.w * SCALE,
+          h: part.h * SCALE
+        };
+      }
+
+      function drawEyelidStack(openId, halfId, closedId, blinkVal, dx, dy) {
+        const openP = partsById[openId];
+        const halfP = partsById[halfId];
+        const closedP = partsById[closedId];
+        const r = drawPartRect(openP);
+
+        if (blinkVal < 0.88) {
+          // Slight downward upper-lid translation during early blink for silky continuity
+          const pressY = blinkVal * 3.2;
+          ctx.drawImage(images[openP.file], r.x + dx, r.y + dy + pressY, r.w, r.h);
+        }
+        if (blinkVal > 0.06 && blinkVal < 0.82) {
+          const halfAlpha = blinkVal < 0.45
+            ? Math.min(1, (blinkVal - 0.06) / 0.30)
+            : Math.max(0, 1 - (blinkVal - 0.45) / 0.37);
+          ctx.save();
+          ctx.globalAlpha *= halfAlpha;
+          ctx.drawImage(images[halfP.file], r.x + dx, r.y + dy, r.w, r.h);
+          ctx.restore();
+        }
+        if (blinkVal > 0.38) {
+          const closedAlpha = Math.min(1, (blinkVal - 0.38) / 0.34);
+          ctx.save();
+          ctx.globalAlpha *= closedAlpha;
+          ctx.drawImage(images[closedP.file], r.x + dx, r.y + dy, r.w, r.h);
+          ctx.restore();
+        }
+      }
+
+      function renderLive2DCharacter(t, alphaWeight = 1.0) {
+        if (alphaWeight <= 0.005) return;
+
+        const breath = Math.sin(t * 1.68); // ~3.7s natural breathing cycle
+        const breathY = -breath * 3.8;
+        const chestExtraY = -Math.sin(t * 1.68 - 0.35) * 2.8;
+
+        const gx = state.smoothX;
+        const gy = state.smoothY;
+
+        // Multi-axis 2.5D Parallax Offsets
+        const bgDx = -gx * 9.5;
+        const bgDy = -gy * 5.0;
+
+        const bodyDx = gx * 4.2;
+        const bodyDy = gy * 2.2 + breathY;
+
+        const backHairDx = -gx * 8.0 + bodyDx * 0.5;
+        const backHairDy = -gy * 3.5 + breathY * 0.8;
+
+        const headDx = gx * 13.5 + bodyDx * 0.4;
+        const headDy = gy * 7.5 + breathY * 0.95;
+        const headRot = gx * 0.032 + state.headTiltExtra;
+
+        // Facial features shift slightly further than face base -> convincing 2.5D spherical head turn!
+        const featLocalDx = gx * 4.8;
+        const featLocalDy = gy * 3.0;
+
+        // Iris tracking inside sclera
+        const irisShiftX = gx * 6.8;
+        const irisShiftY = gy * 4.0;
+
+        const wMult = state.windLevel === 2 ? 1.65 : 1.0;
+
+        ctx.save();
+        ctx.globalAlpha = alphaWeight;
+
+        // Camera close-up zoom centered on Diaochan's face
+        if (Math.abs(state.cameraZoom - 1.0) > 0.001) {
+          const fx = 1365 * SCALE + STAGE_OFFSET_X;
+          const fy = 500 * SCALE;
+          ctx.translate(fx, fy);
+          ctx.scale(state.cameraZoom, state.cameraZoom);
+          ctx.translate(-fx, -fy);
+        }
+
+        // 1. Background Courtyard ( slightly overscaled so parallax never shows border )
+        const bgW = SRC_W * SCALE;
+        const bgH = SRC_H * SCALE;
+        ctx.drawImage(images["01_bg_courtyard.jpg"], STAGE_OFFSET_X - 22 + bgDx, -12 + bgDy, bgW + 44, bgH + 24);
+
+        // Flickering warm candle halos at the 3 red candles in the courtyard!
+        const candleSpots = [
+          { x: 167 * SCALE + STAGE_OFFSET_X + bgDx, y: 1060 * SCALE + bgDy, r: 95, phase: 0.0 },
+          { x: 317 * SCALE + STAGE_OFFSET_X + bgDx, y:  861 * SCALE + bgDy, r: 70, phase: 1.9 },
+          { x: 2592 * SCALE + STAGE_OFFSET_X + bgDx, y: 1055 * SCALE + bgDy, r: 95, phase: 3.7 }
+        ];
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        candleSpots.forEach((c) => {
+          const flk = 0.72 + 0.28 * Math.sin(t * 7.5 + c.phase) * Math.cos(t * 11.3 + c.phase);
+          const grad = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r * flk);
+          grad.addColorStop(0, "rgba(255, 205, 115, 0.34)");
+          grad.addColorStop(0.45, "rgba(235, 110, 45, 0.14)");
+          grad.addColorStop(1, "rgba(201, 59, 43, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r * flk, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+
+        // 2. Back Translucent Sheer Silk Scarf Ribbon (True Semi-Transparency!)
+        {
+          const p = partsById["ribbon_back_sheer"];
+          const r = drawPartRect(p);
+          drawHorizontalRibbonWave(
+            images[p.file],
+            r.x + bodyDx * 0.65,
+            r.y + bodyDy * 0.75,
+            r.w,
+            r.h,
+            t,
+            10.5 * wMult,
+            7.2,
+            2.35,
+            110
+          );
+        }
+
+        // 3 & 4. Back Hair Main + Outer Flying Strands
+        {
+          const pMain = partsById["back_hair_main"];
+          const rM = drawPartRect(pMain);
+          drawVerticalBendingMesh(
+            images[pMain.file],
+            rM.x + backHairDx,
+            rM.y + backHairDy,
+            rM.w,
+            rM.h,
+            pendBackHair.angle * 95,
+            t * 2.4,
+            3.5 * wMult,
+            0.22,
+            18
+          );
+
+          const pStr = partsById["back_hair_strands"];
+          const rS = drawPartRect(pStr);
+          drawVerticalBendingMesh(
+            images[pStr.file],
+            rS.x + backHairDx,
+            rS.y + backHairDy,
+            rS.w,
+            rS.h,
+            pendBackHair.angle * 155,
+            t * 2.9 + 0.9,
+            6.5 * wMult,
+            0.05,
+            18
+          );
+        }
+
+        // 5. Right Jade Tassel Earring (anatomically behind right jawline!)
+        {
+          const p = partsById["earring_R"];
+          const r = drawPartRect(p);
+          const pivX = p.pivot_x * SCALE + STAGE_OFFSET_X + headDx + featLocalDx * 0.4;
+          const pivY = p.pivot_y * SCALE + headDy + featLocalDy * 0.4;
+          ctx.save();
+          ctx.translate(pivX, pivY);
+          ctx.rotate(pendEarringR.angle + headRot * 0.5);
+          ctx.drawImage(images[p.file], r.x - (p.pivot_x * SCALE + STAGE_OFFSET_X), r.y - p.pivot_y * SCALE, r.w, r.h);
+          ctx.restore();
+        }
+
+        // 6 & 7. Off-the-shoulder Hanfu Body + Breathing Chest Collar
+        {
+          const pBody = partsById["body_hanfu"];
+          const rB = drawPartRect(pBody);
+          const stretchH = rB.h * (1 + breath * 0.0045);
+          ctx.drawImage(images[pBody.file], rB.x + bodyDx, rB.y + bodyDy, rB.w, stretchH);
+
+          const pCol = partsById["chest_collar"];
+          const rC = drawPartRect(pCol);
+          ctx.drawImage(images[pCol.file], rC.x + bodyDx * 1.06, rC.y + bodyDy + chestExtraY, rC.w, rC.h);
+        }
+
+        // --- HEAD RIGGING GROUP (pivoted cleanly at neck-jaw joint) ---
+        const neckPivotX = 1365 * SCALE + STAGE_OFFSET_X;
+        const neckPivotY = 670 * SCALE;
+        ctx.save();
+        ctx.translate(neckPivotX + headDx, neckPivotY + headDy);
+        ctx.rotate(headRot);
+        ctx.translate(-neckPivotX, -neckPivotY);
+
+        // 8. Clean Featureless Inpainted Face Base
+        {
+          const p = partsById["face_base"];
+          const r = drawPartRect(p);
+          ctx.drawImage(images[p.file], r.x, r.y, r.w, r.h);
+
+          // Warm candlelight blush glow when winking!
+          if (state.cheekBlush > 0.02) {
+            ctx.save();
+            ctx.globalAlpha *= state.cheekBlush * 0.36;
+            const bx = 1345 * SCALE + STAGE_OFFSET_X + featLocalDx;
+            const by = 540 * SCALE + featLocalDy;
+            const bg = ctx.createRadialGradient(bx, by, 4, bx, by, 58);
+            bg.addColorStop(0, "rgba(235, 95, 85, 0.75)");
+            bg.addColorStop(1, "rgba(235, 95, 85, 0)");
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.arc(bx, by, 58, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // 9 & 10. Left & Right Eyes (Sclera + Clipped Moving Irises + Catchlight Sparkle)
+        if (state.blinkL < 0.90) {
+          const scL = partsById["eye_white_L"];
+          const irL = partsById["iris_L"];
+          const { ox, oy } = renderMaskedEye(ctxEyeL, offEyeL, scL, irL, irisShiftX, irisShiftY);
+          ctx.drawImage(offEyeL, scL.x * SCALE + STAGE_OFFSET_X - ox + featLocalDx, scL.y * SCALE - oy + featLocalDy);
+        }
+        if (state.blinkR < 0.90) {
+          const scR = partsById["eye_white_R"];
+          const irR = partsById["iris_R"];
+          const { ox, oy } = renderMaskedEye(ctxEyeR, offEyeR, scR, irR, irisShiftX * 0.85, irisShiftY * 0.88);
+          ctx.drawImage(offEyeR, scR.x * SCALE + STAGE_OFFSET_X - ox + featLocalDx, scR.y * SCALE - oy + featLocalDy);
+        }
+
+        // 11 & 12. Upper Eyelids + Half-Blink & Closed-Eye/Wink Differentials
+        drawEyelidStack("eyelid_open_L", "eyelid_half_L", "eyelid_closed_L", state.blinkL, featLocalDx, featLocalDy);
+        drawEyelidStack("eyelid_open_R", "eyelid_half_R", "eyelid_closed_R", state.blinkR, featLocalDx, featLocalDy);
+
+        // 13. Mouth (Gentle Smile + Alluring Parted Smile Differential)
+        {
+          const mSmile = partsById["mouth_smile"];
+          const mPart  = partsById["mouth_parted"];
+          const rM = drawPartRect(mSmile);
+          if (state.mouthParted < 0.98) {
+            ctx.drawImage(images[mSmile.file], rM.x + featLocalDx * 0.9, rM.y + featLocalDy * 0.9, rM.w, rM.h);
+          }
+          if (state.mouthParted > 0.02) {
+            ctx.save();
+            ctx.globalAlpha *= state.mouthParted;
+            ctx.drawImage(images[mPart.file], rM.x + featLocalDx * 0.9, rM.y + featLocalDy * 0.9, rM.w, rM.h);
+            ctx.restore();
+          }
+        }
+
+        // 14. Left Pearl & White-Jade Tassel Earring (dangling from left earlobe)
+        {
+          const p = partsById["earring_L"];
+          const r = drawPartRect(p);
+          const pivX = p.pivot_x * SCALE + STAGE_OFFSET_X;
+          const pivY = p.pivot_y * SCALE;
+          ctx.save();
+          ctx.translate(pivX, pivY);
+          ctx.rotate(pendEarringL.angle - headRot * 0.65);
+          ctx.drawImage(images[p.file], r.x - pivX, r.y - pivY, r.w, r.h);
+          ctx.restore();
+        }
+
+        // 15 & 16. Left & Right Flowing Side Hair Locks (Multi-slice spring bending mesh!)
+        {
+          const pL = partsById["side_lock_L"];
+          const rL = drawPartRect(pL);
+          drawVerticalBendingMesh(
+            images[pL.file],
+            rL.x + featLocalDx * 0.25,
+            rL.y + featLocalDy * 0.2,
+            rL.w,
+            rL.h,
+            pendLockL.angle * 58,
+            t * 3.1,
+            2.6 * wMult,
+            0.08,
+            18
+          );
+
+          const pR = partsById["side_lock_R"];
+          const rR = drawPartRect(pR);
+          drawVerticalBendingMesh(
+            images[pR.file],
+            rR.x + featLocalDx * 0.35,
+            rR.y + featLocalDy * 0.25,
+            rR.w,
+            rR.h,
+            pendLockR.angle * 96,
+            t * 2.85 + 1.4,
+            4.8 * wMult,
+            0.06,
+            22
+          );
+        }
+
+        // 17. Classical Braided Crown Updo & Wispy Parted Bangs
+        {
+          const p = partsById["front_bangs_crown"];
+          const r = drawPartRect(p);
+          drawVerticalBendingMesh(
+            images[p.file],
+            r.x + featLocalDx * 0.28,
+            r.y + featLocalDy * 0.22,
+            r.w,
+            r.h,
+            pendLockL.angle * 14,
+            t * 3.3,
+            1.2 * wMult,
+            0.55,
+            14
+          );
+        }
+
+        // 18. Gilded White-Jade Hairpin & Three-Strand Dangling Tassel (top rigid on bun, strands swing!)
+        {
+          const p = partsById["hairpin_tassel"];
+          const r = drawPartRect(p);
+          drawVerticalBendingMesh(
+            images[p.file],
+            r.x + featLocalDx * 0.18,
+            r.y + featLocalDy * 0.18,
+            r.w,
+            r.h,
+            (pendHairpin.angle - headRot * 0.55) * 78,
+            t * 3.6 + 0.6,
+            2.8 * wMult,
+            0.26,
+            20
+          );
+        }
+
+        ctx.restore(); // End HEAD RIGGING GROUP
+
+        // 19. Foreground Translucent Sheer Silk Scarf Ribbon (True Semi-Transparency!)
+        {
+          const p = partsById["ribbon_front_sheer"];
+          const r = drawPartRect(p);
+          drawHorizontalRibbonWave(
+            images[p.file],
+            r.x + bodyDx * 1.15,
+            r.y + bodyDy * 0.85,
+            r.w,
+            r.h,
+            t + 1.2,
+            8.5 * wMult,
+            6.5,
+            2.65,
+            96
+          );
+        }
+
+        // 20. Drifting Moonlit Crabapple Petals
+        petals.forEach((pt) => {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.globalAlpha *= pt.alpha;
+          const grad = ctx.createLinearGradient(-pt.r, -pt.r, pt.r, pt.r);
+          grad.addColorStop(0, "#ffd9d4");
+          grad.addColorStop(1, "#e58c8a");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(0, -pt.r);
+          ctx.quadraticCurveTo(pt.r * 0.9, 0, 0, pt.r);
+          ctx.quadraticCurveTo(-pt.r * 0.9, 0, 0, -pt.r);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      // Render 16-Layer Exploded X-Ray Showcase with Golden Bezier Rigging Threads!
+      function renderExplodedShowcase(t, mix) {
+        if (mix <= 0.005) return;
+
+        ctx.save();
+        // Deep ink-gold atmospheric backdrop during exploded showcase
+        ctx.fillStyle = `rgba(10, 8, 12, ${0.86 * Math.min(1, mix)})`;
+        ctx.fillRect(0, 0, CW, CH);
+
+        // Subtle golden concentric astrolabe ring in center
+        const cx = CW * 0.5;
+        const cy = CH * 0.5;
+        ctx.save();
+        ctx.globalAlpha = 0.22 * Math.min(1, mix);
+        ctx.strokeStyle = "#dfb15b";
+        ctx.lineWidth = 1;
+        [180, 310, 440].forEach((rad, i) => {
+          ctx.beginPath();
+          ctx.setLineDash(i === 1 ? [6, 8] : []);
+          ctx.arc(cx, cy, rad * (0.85 + 0.15 * mix), 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        // Draw each of the 16 canonical parts interpolating smoothly from its exact assembled position to its exploded card slot!
+        const parallaxX = state.smoothX * 22 * Math.min(1, mix);
+        const parallaxY = state.smoothY * 14 * Math.min(1, mix);
+
+        EXPLODE_SLOTS.forEach((slot, idx) => {
+          const p = partsById[slot.id];
+          if (!p) return;
+          const img = images[p.file];
+          const r0 = drawPartRect(p);
+
+          // Assembled center & size
+          const ax = r0.x + r0.w * 0.5;
+          const ay = r0.y + r0.h * 0.5;
+
+          // Exploded target center & scaled size
+          const depthFactor = 0.7 + (idx % 4) * 0.18;
+          const floatY = Math.sin(t * 2.2 + idx * 0.65) * 4.5 * Math.min(1, mix);
+          const ex = cx + slot.ox + parallaxX * depthFactor;
+          const ey = cy + slot.oy + parallaxY * depthFactor + floatY;
+
+          // Constrain exploded card max dimensions neatly so all 16 cards + tags have generous breathing room
+          const maxBoxW = isPortrait ? 176 : 215;
+          const maxBoxH = isPortrait ? 176 : 115;
+          const fitScale = Math.min(maxBoxW / r0.w, maxBoxH / r0.h, slot.sc * 1.35);
+          const ew = r0.w * fitScale;
+          const eh = r0.h * fitScale;
+
+          const curCx = ax + (ex - ax) * mix;
+          const curCy = ay + (ey - ay) * mix;
+          const curW = r0.w + (ew - r0.w) * mix;
+          const curH = r0.h + (eh - r0.h) * mix;
+
+          // Golden Bezier Rigging Thread connecting original anchor to exploded layer
+          if (mix > 0.12) {
+            const lineAlpha = Math.min(1, (mix - 0.12) / 0.55) * 0.58;
+            ctx.save();
+            ctx.globalAlpha = lineAlpha;
+            const grad = ctx.createLinearGradient(ax, ay, curCx, curCy);
+            grad.addColorStop(0, "rgba(201, 59, 43, 0.25)");
+            grad.addColorStop(0.5, "rgba(223, 177, 91, 0.85)");
+            grad.addColorStop(1, "rgba(244, 239, 230, 0.65)");
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 1.35;
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            const ctrlX = (ax + curCx) * 0.5;
+            ctx.quadraticCurveTo(ctrlX, ay, curCx, curCy);
+            ctx.stroke();
+
+            // Golden anchor node
+            ctx.fillStyle = "#dfb15b";
+            ctx.beginPath();
+            ctx.arc(curCx, curCy, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Subtle translucent checkerboard card backing so audience clearly sees TRUE transparency & sheer silk!
+          if (mix > 0.25) {
+            const cardA = Math.min(1, (mix - 0.25) / 0.55);
+            const pad = 10;
+            const bx = curCx - curW * 0.5 - pad;
+            const by = curCy - curH * 0.5 - pad;
+            const bw = curW + pad * 2;
+            const bh = curH + pad * 2;
+
+            ctx.save();
+            ctx.globalAlpha = cardA * 0.82;
+            ctx.fillStyle = p.sheer ? "rgba(38, 18, 18, 0.72)" : "rgba(20, 18, 24, 0.74)";
+            ctx.strokeStyle = p.sheer ? "rgba(235, 115, 75, 0.75)" : "rgba(223, 177, 91, 0.45)";
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            // Mini transparency grid inside card
+            ctx.globalAlpha = cardA * 0.16;
+            ctx.fillStyle = "#f4efe6";
+            const gs = 10;
+            for (let gx = bx + 4; gx < bx + bw - 6; gx += gs * 2) {
+              for (let gy = by + 4; gy < by + bh - 6; gy += gs * 2) {
+                ctx.fillRect(gx, gy, gs, gs);
+              }
+            }
+            ctx.restore();
+          }
+
+          // Draw the crisp transparent NB3 part!
+          ctx.drawImage(img, curCx - curW * 0.5, curCy - curH * 0.5, curW, curH);
+
+          // Draw Guofeng Chinese Layer Tag below card
+          if (mix > 0.45) {
+            const tagA = Math.min(1, (mix - 0.45) / 0.4);
+            ctx.save();
+            ctx.globalAlpha = tagA;
+            ctx.font = '600 13px "Songti SC", "STSong", "PingFang SC", serif';
+            ctx.textAlign = "center";
+            const ty = curCy + curH * 0.5 + 24;
+            const tw = ctx.measureText(slot.label).width + 16;
+            ctx.fillStyle = "rgba(12, 10, 14, 0.85)";
+            ctx.strokeStyle = p.sheer ? "rgba(201, 59, 43, 0.8)" : "rgba(223, 177, 91, 0.48)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(curCx - tw * 0.5, ty - 14, tw, 20, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = p.sheer ? "#ffbfa8" : "#f4efe6";
+            ctx.fillText(slot.label, curCx, ty);
+            ctx.restore();
+          }
+        });
+
+        ctx.restore();
+      }
+
+      // Render NB3 Master 2K Original + Opening Golden Decomposition Scanline
+      function renderOriginalOverlay(mix) {
+        if (mix <= 0.005) return;
+        ctx.save();
+        ctx.globalAlpha = mix;
+        ctx.drawImage(images["00_master_original.jpg"], STAGE_OFFSET_X, 0, SRC_W * SCALE, SRC_H * SCALE);
+
+        // Golden scanline sweeping across the original portrait in the first 0.95s!
+        if (state.scanProgress > 0.01 && state.scanProgress < 0.99 && !state.showOriginal) {
+          const sy = state.scanProgress * CH;
+          const grad = ctx.createLinearGradient(0, sy - 70, 0, sy + 18);
+          grad.addColorStop(0, "rgba(223, 177, 91, 0)");
+          grad.addColorStop(0.75, "rgba(223, 177, 91, 0.35)");
+          grad.addColorStop(0.95, "rgba(255, 240, 190, 0.92)");
+          grad.addColorStop(1, "rgba(223, 177, 91, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, sy - 70, CW, 88);
+        }
+        ctx.restore();
+      }
+
+      // Designed Guofeng concentric golden breathing indicator ring + tap ripple (100% zero arrow shapes!)
+      function renderGazeGuide(t) {
+        const cycleT = isAutoplay && !state.userInteracting ? (t % 18.5) : t;
+        if (state.explodeMix > 0.15 || state.origMix > 0.25) return;
+        if (state.userInteracting && (t - state.lastUserMoveTime < 3.5)) return;
+        if (cycleT < 4.35) return;
+
+        const cx = (0.50 + state.smoothX / 2.1) * CW;
+        const cy = (0.34 + state.smoothY / 2.2) * CH;
+
+        // During wink showcase (9.80s..13.60s), emit a delicate concentric tap ripple around 9.95s..10.85s then fade ring cleanly
+        if (cycleT >= 9.8 && cycleT < 13.6) {
+          if (cycleT >= 9.90 && cycleT <= 10.90) {
+            const rp = (cycleT - 9.90) / 1.00;
+            const fade = Math.pow(1 - rp, 1.5);
+            ctx.save();
+            // Outer expanding golden-vermilion water ripple
+            ctx.strokeStyle = `rgba(223, 177, 91, ${(0.78 * fade).toFixed(3)})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 10 + rp * 44, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Secondary inner echo ripple
+            if (rp > 0.14) {
+              const rp2 = (rp - 0.14) / 0.86;
+              ctx.strokeStyle = `rgba(201, 59, 43, ${(0.58 * (1 - rp2)).toFixed(3)})`;
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 8 + rp2 * 28, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            // Soft glowing core dot fading out
+            ctx.fillStyle = `rgba(255, 240, 195, ${(0.82 * fade).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 3.2 * (1 - rp * 0.4), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          return;
+        }
+
+        ctx.save();
+        const pulse = 0.86 + 0.14 * Math.sin(t * 4.8);
+
+        // Soft warm candlelight aura
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 28 * pulse);
+        g.addColorStop(0, "rgba(255, 238, 190, 0.85)");
+        g.addColorStop(0.42, "rgba(223, 177, 91, 0.32)");
+        g.addColorStop(1, "rgba(223, 177, 91, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 28 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer breathing gilded ring
+        ctx.strokeStyle = "rgba(223, 177, 91, 0.56)";
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16.5 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner crisp rice-paper ring + warm pearl core
+        ctx.strokeStyle = "rgba(244, 239, 230, 0.78)";
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8.2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255, 244, 214, 0.92)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function frame(now) {
+        updateState(now);
+        const t = state.elapsed;
+
+        ctx.fillStyle = "#0b090c";
+        ctx.fillRect(0, 0, CW, CH);
+
+        // Draw assembled Live2D rig whenever not 100% covered by Original
+        if (state.origMix < 0.995) {
+          renderLive2DCharacter(t, 1.0);
+        }
+        if (state.explodeMix > 0.005) {
+          renderExplodedShowcase(t, state.explodeMix);
+        }
+        if (state.origMix > 0.005) {
+          renderOriginalOverlay(state.origMix);
+        }
+        renderGazeGuide(t);
+
+        requestAnimationFrame(frame);
+      }
+
+      // Boot: Load all 27 NB3 assets & start 60fps loop
+      const allFiles = ["00_master_original.jpg", ...manifest.parts.map((p) => p.file)];
+      const uniqueFiles = Array.from(new Set(allFiles));
+
+      Promise.all(
+        uniqueFiles.map((fn) =>
+          loadImage(fn).then((img) => {
+            images[fn] = img;
+          })
+        )
+      )
+        .then(() => {
+          state.startTime = performance.now();
+          state.lastTime = state.startTime;
+          requestAnimationFrame(frame);
+        })
+        .catch((err) => {
+          console.error("Asset load error:", err);
+          bannerEl.textContent = "资源加载异常：" + String(err);
+        });
+    })();
+  </script>
+</body>
+</html>

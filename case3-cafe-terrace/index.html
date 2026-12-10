@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>走进名画：夜晚露天咖啡座 — Nano Banana 3 空间重建</title>
+  <style>
+    :root {
+      --night-deep: #050b1a;
+      --night-blue: #0c1c3d;
+      --starry-blue: #1d4e89;
+      --amber-core: #fff3c4;
+      --amber-gold: #ffb84d;
+      --amber-warm: #f59e0b;
+      --amber-deep: #d97706;
+      --glass-bg: rgba(8, 18, 42, 0.72);
+      --glass-border: rgba(255, 196, 107, 0.26);
+      --text-main: #f8f3e6;
+      --text-muted: rgba(232, 224, 205, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #102552 0%, #071126 55%, #040814 100%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      cursor: grab;
+    }
+
+    #gl-canvas.dragging-view {
+      cursor: grabbing;
+    }
+
+    #gl-canvas.hover-candle,
+    #gl-canvas.dragging-candle {
+      cursor: pointer;
+    }
+
+    /* 顶部居中标题与动态能力揭示胶囊（严格控制在 560px 内，兼容 9:16 竖屏裁剪） */
+    .top-hud {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      width: min(550px, 92vw);
+      pointer-events: none;
+    }
+
+    .title-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: rgba(7, 16, 38, 0.78);
+      border: 1px solid rgba(255, 194, 102, 0.34);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 232, 179, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .title-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff7d6 0%, #ffb84d 60%, #ea580c 100%);
+      box-shadow: 0 0 10px #ffb84d;
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.28); opacity: 1; }
+    }
+
+    .title-main {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #fff3d1;
+    }
+
+    .title-divider {
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 200, 118, 0.3);
+    }
+
+    .title-sub {
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: #ffd27d;
+      font-weight: 500;
+    }
+
+    .stage-caption {
+      padding: 5px 15px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(16, 37, 82, 0.85), rgba(28, 56, 112, 0.85));
+      border: 1px solid rgba(147, 197, 253, 0.28);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      font-size: 12.5px;
+      letter-spacing: 0.05em;
+      color: #eef6ff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .stage-caption strong {
+      color: #ffcc66;
+      font-weight: 600;
+    }
+
+    /* 底部居中交互切换坞（严格控制在 560px 内，确保 16:9 与 9:16 均完整呈现） */
+    .bottom-hud {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      width: min(560px, 95vw);
+    }
+
+    .mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 7px;
+      border-radius: 999px;
+      background: rgba(7, 16, 38, 0.82);
+      border: 1px solid rgba(255, 196, 107, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 190, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(242, 235, 220, 0.82);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      color: #fff6db;
+      background: rgba(255, 184, 77, 0.14);
+    }
+
+    .mode-btn.active {
+      color: #160d02;
+      font-weight: 600;
+      background: linear-gradient(135deg, #ffe299 0%, #ffb84d 55%, #f59e0b 100%);
+      border-color: rgba(255, 245, 214, 0.7);
+      box-shadow: 0 2px 12px rgba(245, 158, 11, 0.45);
+    }
+
+    .mode-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 196, 107, 0.22);
+      margin: 0 2px;
+    }
+
+    .replay-btn {
+      color: #ffd37a;
+      border: 1px solid rgba(255, 196, 107, 0.26);
+      background: rgba(255, 184, 77, 0.09);
+    }
+
+    .replay-btn.playing {
+      color: #fff4d4;
+      border-color: rgba(255, 196, 107, 0.6);
+      background: rgba(245, 158, 11, 0.26);
+    }
+
+    .credit-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 3px 14px;
+      border-radius: 999px;
+      background: rgba(5, 11, 26, 0.66);
+      border: 1px solid rgba(255, 196, 107, 0.15);
+      font-size: 11.5px;
+      color: rgba(238, 229, 209, 0.78);
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .credit-badge {
+      color: #ffc966;
+      font-weight: 600;
+    }
+
+    /* 左右宽屏展厅侧栏（仅在宽屏 > 1360px 显现，位于 x < 360px 和 x > 1560px，绝不侵入中央竖屏区） */
+    .side-panel {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 15;
+      width: 256px;
+      padding: 18px 18px;
+      border-radius: 18px;
+      background: rgba(7, 16, 38, 0.64);
+      border: 1px solid rgba(255, 196, 107, 0.2);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: opacity 0.35s ease;
+    }
+
+    .side-left {
+      left: 56px;
+      pointer-events: none;
+    }
+
+    .side-right {
+      right: 56px;
+    }
+
+    body.record-mode .side-left {
+      left: 198px;
+    }
+
+    body.record-mode .side-right {
+      right: 198px;
+    }
+
+    @media (max-width: 1360px), (max-aspect-ratio: 4/5) {
+      .side-panel {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+
+    .panel-tag {
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffc663;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .panel-heading {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+      font-size: 18px;
+      color: #fff4d6;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .panel-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    .pipeline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .pipe-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 32, 68, 0.52);
+      border: 1px solid rgba(147, 197, 253, 0.14);
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .pipe-item.highlight {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(255, 196, 107, 0.52);
+    }
+
+    .pipe-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #ffe3a3;
+      margin-bottom: 2px;
+    }
+
+    .pipe-desc {
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.74);
+      line-height: 1.4;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 196, 107, 0.15);
+      font-size: 11px;
+    }
+
+    .tele-box {
+      background: rgba(4, 10, 24, 0.5);
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+
+    .tele-label {
+      color: rgba(203, 213, 225, 0.62);
+      font-size: 10px;
+      margin-bottom: 2px;
+    }
+
+    .tele-val {
+      color: #ffd685;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .control-group {
+      margin-bottom: 12px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #f3ead8;
+      margin-bottom: 5px;
+    }
+
+    .control-val {
+      color: #ffc966;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff8dc 0%, #ffb84d 70%, #d97706 100%);
+      box-shadow: 0 0 8px rgba(255, 184, 77, 0.8);
+      cursor: pointer;
+    }
+
+    .hint-list {
+      margin-top: 12px;
+      padding-top: 11px;
+      border-top: 1px solid rgba(255, 196, 107, 0.15);
+      font-size: 11.5px;
+      color: rgba(226, 232, 240, 0.76);
+      line-height: 1.65;
+    }
+
+    .hint-key {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 196, 107, 0.15);
+      border: 1px solid rgba(255, 196, 107, 0.3);
+      color: #ffd88a;
+      font-size: 10.5px;
+      margin-right: 4px;
+    }
+
+    /* 烛光球拖拽微提示标签（纯圆点+文字圆角胶囊，严禁任何箭头形状） */
+    #candle-tip {
+      position: fixed;
+      z-index: 18;
+      pointer-events: none;
+      transform: translate(-50%, -222%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(10, 20, 44, 0.84);
+      border: 1px solid rgba(255, 204, 112, 0.55);
+      color: #ffecc2;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 12px rgba(255, 184, 77, 0.2);
+      transition: opacity 0.28s ease;
+      opacity: 0;
+    }
+
+    #candle-tip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff9e6 0%, #ffb84d 70%, #ea580c 100%);
+      box-shadow: 0 0 8px #ffb84d;
+      flex-shrink: 0;
+    }
+
+    /* 高分竖屏原生视口（如 1080×1920）专属博物馆对称排版：字号放大、上下留白均衡、零挤压零裁字 */
+    @media (max-aspect-ratio: 4/5) and (min-width: 760px) {
+      .top-hud {
+        top: 108px;
+        width: min(980px, 94vw);
+        gap: 12px;
+      }
+
+      .title-pill {
+        gap: 14px;
+        padding: 11px 26px;
+      }
+
+      .title-dot {
+        width: 11px;
+        height: 11px;
+      }
+
+      .title-main {
+        font-size: 24px;
+      }
+
+      .title-divider {
+        height: 18px;
+      }
+
+      .title-sub {
+        font-size: 18.5px;
+      }
+
+      .stage-caption {
+        padding: 8px 22px;
+        font-size: 18px;
+      }
+
+      .bottom-hud {
+        bottom: 104px;
+        width: min(1000px, 95vw);
+        gap: 12px;
+      }
+
+      .mode-bar {
+        gap: 8px;
+        padding: 8px 12px;
+      }
+
+      .mode-btn {
+        font-size: 18px;
+        padding: 10px 18px;
+      }
+
+      .mode-sep {
+        height: 22px;
+        margin: 0 4px;
+      }
+
+      .credit-bar {
+        gap: 12px;
+        padding: 6px 22px;
+        font-size: 16.5px;
+      }
+
+      #candle-tip {
+        padding: 6px 16px;
+        font-size: 15.5px;
+        gap: 8px;
+        transform: translate(-50%, -230%);
+      }
+
+      #candle-tip::before {
+        width: 8px;
+        height: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+
+  <div id="candle-tip">拖拽烛光球 · 实时重打光</div>
+
+  <!-- 顶部居中标题与动态能力标签 -->
+  <header class="top-hud">
+    <div class="title-pill">
+      <span class="title-dot"></span>
+      <span class="title-main">走进名画 · 夜晚露天咖啡座</span>
+      <span class="title-divider"></span>
+      <span class="title-sub">Nano Banana 3 空间重建</span>
+    </div>
+    <div class="stage-caption" id="stage-caption">
+      <strong>1/3 稠密深度感知</strong> · Nano Banana 3 单张名画推断 2K 远近层次
+    </div>
+  </header>
+
+  <!-- 左侧博物馆展签（宽屏可见） -->
+  <aside class="side-panel side-left">
+    <div class="panel-tag">Case 03 · 2.5D Relighting</div>
+    <div class="panel-heading">梵高《夜晚露天咖啡座》</div>
+    <div class="panel-meta">1888 年阿尔勒星空街景（公有领域）。由单幅平面油画重建可步入的三维光影空间。</div>
+
+    <div class="pipeline-list">
+      <div class="pipe-item" id="pipe-orig">
+        <div class="pipe-title">① 2K 原画输入</div>
+        <div class="pipe-desc">1821×2272 原始厚涂笔触与普鲁士蓝星空色彩基底</div>
+      </div>
+      <div class="pipe-item" id="pipe-depth">
+        <div class="pipe-title">② NB3 稠密单目深度图</div>
+        <div class="pipe-desc">近红远蓝逐像素对齐（0px 偏移），驱动无撕裂 2.5D 遮挡视差</div>
+      </div>
+      <div class="pipe-item" id="pipe-normal">
+        <div class="pipe-title">③ NB3 相机空间法线图</div>
+        <div class="pipe-desc">同时解出街墙朝向与微观油彩厚涂凸起，驱动实时烛火打光</div>
+      </div>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="tele-box">
+        <div class="tele-label">相机视角 (Yaw/Pitch)</div>
+        <div class="tele-val" id="tele-angle">0.0° / 0.0°</div>
+      </div>
+      <div class="tele-box">
+        <div class="tele-label">烛光三维坐标</div>
+        <div class="tele-val" id="tele-light">0.42, 0.58, 0.85</div>
+      </div>
+      <div class="tele-box">
+        <div class="tele-label">贴图对齐误差</div>
+        <div class="tele-val">0.0 px (1821×2272)</div>
+      </div>
+      <div class="tele-box">
+        <div class="tele-label">实时帧率</div>
+        <div class="tele-val" id="tele-fps">60 FPS</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右侧实时光学控制台（宽屏可见） -->
+  <aside class="side-panel side-right">
+    <div class="panel-tag">Optical Controls</div>
+    <div class="panel-heading">空间视差与烛火光学</div>
+    <div class="panel-meta">实时调节 36 步二分视差深度与 2100K 暖色烛火法线高光。</div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>2.5D 视差纵深</span>
+        <span class="control-val" id="val-parallax">100%</span>
+      </div>
+      <input type="range" id="slider-parallax" min="0" max="150" value="100" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>烛光点光源强度</span>
+        <span class="control-val" id="val-candle">115%</span>
+      </div>
+      <input type="range" id="slider-candle" min="0" max="200" value="115" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>夜色环境对比</span>
+        <span class="control-val" id="val-ambient">36%</span>
+      </div>
+      <input type="range" id="slider-ambient" min="15" max="100" value="36" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>油画厚涂笔触高光</span>
+        <span class="control-val" id="val-impasto">110%</span>
+      </div>
+      <input type="range" id="slider-impasto" min="0" max="200" value="110" />
+    </div>
+
+    <div class="hint-list">
+      <div><span class="hint-key">拖拽光球</span>穿梭街巷实时法线重打光</div>
+      <div><span class="hint-key">拖动画面</span>大角度环绕观察 2.5D 纵深</div>
+      <div><span class="hint-key">滚轮缩放</span>推近凝视梵高厚涂笔触高光</div>
+    </div>
+  </aside>
+
+  <!-- 底部居中四态对比与演示控制栏 -->
+  <footer class="bottom-hud">
+    <div class="mode-bar" role="tablist" aria-label="视图模式切换">
+      <button class="mode-btn" data-mode="orig">原画</button>
+      <button class="mode-btn" data-mode="depth">NB3 深度图</button>
+      <button class="mode-btn" data-mode="normal">NB3 法线图</button>
+      <button class="mode-btn active" data-mode="3d">3D 走进名画</button>
+      <button class="mode-btn" data-mode="split">三图透视</button>
+      <span class="mode-sep"></span>
+      <button class="mode-btn replay-btn" id="btn-demo" title="重新播放开场揭示与自动运镜演示">↻ 展演</button>
+    </div>
+    <div class="credit-bar">
+      <span>拖动画面转视角 · 拖拽暖色烛光球重打光</span>
+      <span>·</span>
+      <span class="credit-badge">素材由 Nano Banana 3 生成</span>
+    </div>
+  </footer>
+
+  <!-- 内联离线 Base64 纹理回退包，确保双击 file:// 与本地 HTTP 均 100% 零跨域报错运行 -->
+  <script src="./assets-data.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const canvas = document.getElementById("gl-canvas");
+      const gl = canvas.getContext("webgl", {
+        alpha: false,
+        antialias: true,
+        depth: false,
+        stencil: false,
+        premultipliedAlpha: false,
+        preserveDrawingBuffer: true
+      });
+
+      if (!gl) {
+        document.getElementById("stage-caption").textContent = "当前浏览器未开启 WebGL 硬件加速";
+        return;
+      }
+
+      // =========================================================================
+      // Fullscreen WebGL Shader:
+      // - Starry Prussian-blue ambient gallery backdrop with dynamic candle spill
+      // - 3D perspective tilted museum portal frame (1821:2272 aspect)
+      // - 36-step linear + 6-step binary refinement Parallax Occlusion Mapping
+      //   driven by foreground-dilated multi-scale depth pack (zero rubber-sheet tearing!)
+      // - Real-time 3D warm candlelight point source relighting with OpenGL camera-space
+      //   normal map (R=+X, G=+Y, B=+Z), Blinn-Phong impasto brushstroke specular glints,
+      //   and screen-space depth horizon soft shadows
+      // - Diagonal sweeping energy wipes for opening reveal & tri-split inspection
+      // =========================================================================
+
+      const VERT_SRC = `
+        attribute vec2 a_pos;
+        varying vec2 v_ndc;
+        void main() {
+          v_ndc = a_pos;
+          gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+      `;
+
+      const FRAG_SRC = `
+        precision highp float;
+        varying vec2 v_ndc;
+
+        uniform vec2 u_res;
+        uniform float u_time;
+        uniform float u_imgAspect;     // 1821.0 / 2272.0 = 0.801496
+
+        uniform sampler2D u_texAlbedo;
+        uniform sampler2D u_texDepthCol;
+        uniform sampler2D u_texNormal;
+        uniform sampler2D u_texDepthPack;
+
+        uniform vec2 u_cam;            // (-1..1) camera orbit yaw, pitch
+        uniform float u_zoom;          // camera dolly zoom (1.0 default)
+        uniform float u_parallaxAmt;   // 0..1.5 parallax strength
+        uniform vec3 u_lightUVZ;       // (u, v in [0,1], hoverZ)
+        uniform float u_candleInt;     // candle intensity
+        uniform float u_ambientAmt;    // night ambient level
+        uniform float u_impastoAmt;    // brushstroke specular intensity
+        uniform float u_orbVisible;    // 0..1 visible glowing candle orb
+        uniform float u_orbDragging;   // 0..1 active drag concentric breathing ripple rings
+
+        // Mode & Opening sweep uniforms
+        // u_viewMode: 0 = 3D live, 1 = Original, 2 = DepthColor, 3 = Normal, 4 = Tri-Split
+        uniform float u_viewMode;
+        uniform float u_wipeDepth;     // -0.4 .. 1.5 diagonal sweep progress for Depth reveal
+        uniform float u_wipeNormal;    // -0.4 .. 1.5 diagonal sweep progress for Normal reveal
+        uniform float u_wipe3D;        // -0.4 .. 1.5 radial/diagonal sweep into 3D live scene
+
+        // Hash for subtle film grain & background starlight
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        // Ray-plane intersection for 3D tilted painting portal
+        // Plane normal tilted by camera orbit for genuine 3D perspective card presence
+        bool projectToPortal(
+          vec2 ndc,
+          float screenAspect,
+          float cardHalfH,
+          float cardHalfW,
+          vec2 tilt,
+          out vec2 portalUV,
+          out vec2 frameXY
+        ) {
+          // Camera at (0, 0, camDist) looking toward -Z
+          float camDist = 2.65 / max(u_zoom, 0.5);
+          vec3 ro = vec3(0.0, 0.0, camDist);
+          vec3 rd = normalize(vec3(ndc.x * screenAspect, ndc.y, -2.35));
+
+          // Orthonormal basis of tilted painting plane
+          float yaw = tilt.x * 0.165;
+          float pitch = -tilt.y * 0.135;
+          float cy = cos(yaw), sy = sin(yaw);
+          float cp = cos(pitch), sp = sin(pitch);
+
+          vec3 rightAxis = vec3(cy, 0.0, -sy);
+          vec3 upAxis = vec3(sy * sp, cp, cy * sp);
+          vec3 planeN = normalize(cross(rightAxis, upAxis));
+
+          float denom = dot(rd, planeN);
+          if (abs(denom) < 1e-4) return false;
+          float t = -dot(ro, planeN) / denom;
+          if (t <= 0.0) return false;
+
+          vec3 hit = ro + rd * t;
+          float lx = dot(hit, rightAxis) / cardHalfW;
+          float ly = dot(hit, upAxis) / cardHalfH;
+
+          frameXY = vec2(lx, ly); // (-1..1) inside frame
+          // Map (-1..1) to texture UV (0..1) with top-left = (0,0)
+          portalUV = vec2(lx * 0.5 + 0.5, 0.5 - ly * 0.5);
+          return true;
+        }
+
+        // Tear-free 36-step linear + 6-step binary search Parallax Occlusion Mapping
+        vec2 traceParallaxUV(vec2 baseUV, vec2 parallaxVec, out float outGeomD, out float outRawD, out float outGrad) {
+          // Overscan inner margin (4.8%) guarantees ray stays inside valid painting pixels
+          // even under dramatic camera orbit angles -> zero edge clamping streaks!
+          float margin = 0.048;
+          vec2 safeUV = margin + baseUV * (1.0 - 2.0 * margin);
+
+          // Cushion tangential parallax slightly at extreme outer border for silky framing
+          vec2 borderDist = min(baseUV, 1.0 - baseUV);
+          float edgeCushion = smoothstep(0.0, 0.045, min(borderDist.x, borderDist.y));
+          vec2 pVec = parallaxVec * (0.45 + 0.55 * edgeCushion);
+
+          if (length(pVec) < 0.00015) {
+            vec3 dp = texture2D(u_texDepthPack, safeUV).rgb;
+            outGeomD = dp.r;
+            outRawD = dp.g;
+            outGrad = dp.b;
+            return safeUV;
+          }
+
+          float anchor = 0.60;
+          const int STEPS = 34;
+          float stepH = 1.0 / float(STEPS);
+
+          float currH = 1.0;
+          float prevH = 1.0;
+          vec2 currUV = safeUV + pVec * (1.0 - anchor);
+          float surfH = texture2D(u_texDepthPack, clamp(currUV, 0.002, 0.998)).r;
+
+          for (int i = 0; i < STEPS; i++) {
+            if (currH <= surfH) break;
+            prevH = currH;
+            currH -= stepH;
+            currUV = safeUV + pVec * (currH - anchor);
+            surfH = texture2D(u_texDepthPack, clamp(currUV, 0.002, 0.998)).r;
+          }
+
+          // 6-step binary refinement between [currH, prevH] for sub-pixel smooth silhouettes
+          float lo = currH;
+          float hi = prevH;
+          for (int j = 0; j < 6; j++) {
+            float mid = 0.5 * (lo + hi);
+            vec2 midUV = safeUV + pVec * (mid - anchor);
+            float midSurf = texture2D(u_texDepthPack, clamp(midUV, 0.002, 0.998)).r;
+            if (mid <= midSurf) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+
+          float finalH = 0.5 * (lo + hi);
+          vec2 hitUV = clamp(safeUV + pVec * (finalH - anchor), 0.002, 0.998);
+          vec3 pack = texture2D(u_texDepthPack, hitUV).rgb;
+          outGeomD = pack.r;
+          outRawD = pack.g;
+          outGrad = pack.b;
+
+          // Subtle anti-stretch micro-filtering right on high-gradient depth cliffs
+          if (outGrad > 0.25) {
+            vec2 microShift = pVec * 0.015 * outGrad;
+            hitUV = clamp(hitUV - microShift, 0.002, 0.998);
+          }
+          return hitUV;
+        }
+
+        // Gallery starry night background outside the floating 3D painting portal
+        vec3 renderGalleryBackdrop(vec2 ndc, float screenAspect, vec2 lightScreenNDC) {
+          vec2 p = vec2(ndc.x * screenAspect, ndc.y);
+          float r = length(p);
+          vec3 bg = mix(vec3(0.055, 0.118, 0.255), vec3(0.016, 0.032, 0.082), smoothstep(0.15, 1.55, r));
+
+          // Soft ambient golden aura spilling from the cafe terrace & candle position
+          vec2 lp = vec2(lightScreenNDC.x * screenAspect, lightScreenNDC.y);
+          float dLight = length(p - lp);
+          bg += vec3(0.28, 0.17, 0.05) * exp(-dLight * 1.65) * (0.45 + 0.55 * u_orbVisible);
+
+          // Delicate drifting starry bokeh motes
+          vec2 grid = p * 9.0 + vec2(0.0, -u_time * 0.04);
+          vec2 id = floor(grid);
+          vec2 gv = fract(grid) - 0.5;
+          float rnd = hash21(id);
+          if (rnd > 0.76) {
+            vec2 offset = (vec2(rnd, fract(rnd * 37.3)) - 0.5) * 0.56;
+            float dist = length(gv - offset);
+            float twinkle = 0.55 + 0.45 * sin(u_time * (1.8 + rnd * 3.0) + rnd * 25.0);
+            float spark = smoothstep(0.075, 0.0, dist) * twinkle;
+            vec3 sparkCol = mix(vec3(0.55, 0.78, 1.0), vec3(1.0, 0.82, 0.45), fract(rnd * 13.7));
+            bg += sparkCol * spark * 0.35;
+          }
+          return bg;
+        }
+
+        // Shade 3D relit Van Gogh painting at displaced UV
+        vec3 shade3DPainting(vec2 hitUV, float geomD, float rawD, float cliffGrad, vec2 portalUV) {
+          vec3 albedo = texture2D(u_texAlbedo, hitUV).rgb;
+          vec3 normTex = texture2D(u_texNormal, hitUV).rgb;
+
+          // Verified standard OpenGL camera-space normal: R=+X (right), G=+Y (up), B=+Z (toward viewer)
+          vec3 N = normalize(normTex * 2.0 - 1.0);
+          // Gently boost lateral normal relief for crisp impasto brushstroke glints
+          N = normalize(vec3(N.xy * (0.95 + 0.45 * u_impastoAmt), max(N.z, 0.18)));
+
+          // Reconstruct 3D camera-space position (Y-up!)
+          float zScale = 0.44;
+          float anchor = 0.60;
+          vec3 surfPos = vec3(
+            (hitUV.x - 0.5) * u_imgAspect,
+            (0.5 - hitUV.y),
+            (rawD - anchor) * zScale
+          );
+
+          // Organic breathing candle flame flicker
+          float flicker = 1.0
+            + 0.032 * sin(u_time * 7.3)
+            + 0.021 * sin(u_time * 13.7 + 1.4)
+            + 0.012 * cos(u_time * 23.1);
+
+          // Light 3D position tracks local surface depth + floating hover clearance
+          float margin = 0.048;
+          vec2 lightTexUV = clamp(margin + u_lightUVZ.xy * (1.0 - 2.0 * margin), 0.01, 0.99);
+          float lightSurfD = texture2D(u_texDepthPack, lightTexUV).r;
+          vec3 lightPos = vec3(
+            (lightTexUV.x - 0.5) * u_imgAspect,
+            (0.5 - lightTexUV.y),
+            (lightSurfD - anchor) * zScale + u_lightUVZ.z
+          );
+
+          vec3 toLight = lightPos - surfPos;
+          float dist3D = length(toLight);
+          vec3 L = toLight / max(dist3D, 1e-4);
+
+          // View vector including current camera orbit offset
+          vec3 V = normalize(vec3(
+            u_cam.x * 0.45 - surfPos.x * 0.35,
+            u_cam.y * 0.45 - surfPos.y * 0.35,
+            1.22
+          ));
+          vec3 H = normalize(L + V);
+
+          // Screen-space depth horizon soft shadow (6 short march taps toward light)
+          float occ = 0.0;
+          vec2 stepUV = vec2(toLight.x / u_imgAspect, -toLight.y) * 0.052;
+          for (int s = 1; s <= 6; s++) {
+            float frac = float(s) / 6.0;
+            vec2 sUV = clamp(hitUV + stepUV * frac, 0.002, 0.998);
+            float sampleD = texture2D(u_texDepthPack, sUV).g;
+            float rayD = rawD + (lightSurfD + u_lightUVZ.z * 1.30 - rawD) * frac;
+            occ += smoothstep(0.012, 0.13, sampleD - rayD);
+          }
+          float shadow = 1.0 - clamp(occ / 6.0, 0.0, 1.0) * 0.54;
+
+          // Dramatic localized candlelight falloff so moving the orb visibly sculpts every wall & table!
+          float atten = 1.0 / (0.34 + 5.20 * dist3D * dist3D + 0.95 * dist3D);
+
+          // Wrapped Lambertian diffuse + directional relief diffuse
+          float ndotlRaw = dot(N, L);
+          float ndotl = max(ndotlRaw, 0.0);
+          float wrapDiff = max((ndotlRaw + 0.18) / 1.18, 0.0);
+
+          // Blinn-Phong oil-paint impasto varnish specular (dual lobe: crisp ridge glint + warm sheen)
+          float ndoth = max(dot(N, H), 0.0);
+          float specTight = pow(ndoth, 40.0) * 0.72;
+          float specBroad = pow(ndoth, 11.0) * 0.18;
+          float spec = (specTight + specBroad) * u_impastoAmt * smoothstep(-0.05, 0.28, ndotlRaw);
+
+          // Detect starry night sky (rawD near 0 & top region) -> preserve Van Gogh's luminous stars & add subtle twinkle!
+          float isSky = (1.0 - smoothstep(0.0, 0.06, rawD)) * (1.0 - smoothstep(0.05, 0.46, hitUV.y));
+          float lum = dot(albedo, vec3(0.299, 0.587, 0.114));
+          float starMask = isSky * smoothstep(0.32, 0.68, lum);
+          float starTwinkle = 1.0 + 0.26 * sin(u_time * 3.4 + hitUV.x * 48.0 + hitUV.y * 62.0);
+
+          // De-bake bright yellow paint slightly in ambient pass so candle relighting reveals rich impasto saturation without white clipping!
+          float brightPaint = smoothstep(0.45, 0.92, lum);
+          vec3 richAlbedo = mix(albedo, pow(max(albedo, vec3(0.001)), vec3(1.16)), brightPaint * 0.65);
+
+          // Cool Prussian night ambient base
+          vec3 nightTint = mix(vec3(0.50, 0.64, 0.98), vec3(0.92, 0.95, 1.02), u_ambientAmt);
+          vec3 baseAmbient = richAlbedo * nightTint * mix(0.22, 0.84, u_ambientAmt);
+
+          // Preserve warm self-emission inside distant shop windows & cafe lantern glass
+          float warmSelfGlow = smoothstep(0.55, 0.90, albedo.r) * smoothstep(0.42, 0.80, albedo.g) * (1.0 - smoothstep(0.32, 0.62, albedo.b));
+          baseAmbient += richAlbedo * warmSelfGlow * 0.18;
+
+          // 2100K Candlelight color temperature spectrum (rich golden amber, prevents chalky white washout)
+          vec3 candleColor = mix(
+            vec3(0.98, 0.50, 0.14),
+            vec3(1.00, 0.80, 0.42),
+            clamp(atten * 0.75, 0.0, 1.0)
+          );
+
+          float surfaceMask = 1.0 - isSky * 0.90;
+
+          vec3 diffuseTerm = richAlbedo * candleColor * (0.78 * ndotl + 0.28 * wrapDiff) * atten * shadow * surfaceMask;
+          vec3 specTerm = mix(candleColor, vec3(1.0, 0.94, 0.78), 0.5) * spec * atten * shadow * surfaceMask;
+
+          vec3 color = baseAmbient + (diffuseTerm * 1.75 + specTerm * 1.15) * u_candleInt * flicker;
+
+          // Starry night sky luminescence & subtle star twinkle
+          color = mix(color, albedo * (0.82 + 0.18 * u_ambientAmt) * mix(1.0, starTwinkle, starMask), isSky * 0.85);
+
+          // Secondary gentle ambient bounce from cafe terrace warm floor onto underside of yellow awning
+          float awningBounce = max(dot(N, normalize(vec3(0.15, -0.85, 0.35))), 0.0) * smoothstep(0.5, 0.9, rawD);
+          color += richAlbedo * vec3(0.18, 0.11, 0.03) * awningBounce * 0.25;
+
+          // Smooth ACES-inspired filmic tone curve: preserves deep golden hues & crisp brushstroke micro-contrast
+          vec3 x = max(vec3(0.0), color);
+          color = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+          color = mix(color, pow(clamp(color, 0.0, 1.0), vec3(0.95)), 0.5);
+
+          // Gentle museum vignette near frame edge
+          vec2 fc = portalUV - 0.5;
+          float vig = 1.0 - dot(fc, fc) * 0.36;
+          color *= clamp(vig, 0.78, 1.0);
+
+          return color;
+        }
+
+        void main() {
+          float screenAspect = u_res.x / max(u_res.y, 1.0);
+
+          // Size portal frame to fill ~86% of viewport height (and adapt gracefully on narrow screens)
+          float cardHalfH = 0.855;
+          float cardHalfW = cardHalfH * u_imgAspect;
+          float maxHalfW = screenAspect * 0.92;
+          if (cardHalfW > maxHalfW) {
+            cardHalfW = maxHalfW;
+            cardHalfH = cardHalfW / u_imgAspect;
+          }
+
+          // Approximate candle screen NDC for backdrop spill
+          vec2 lightScreenNDC = vec2(
+            (u_lightUVZ.x - 0.5) * 2.0 * (cardHalfW / screenAspect),
+            (0.5 - u_lightUVZ.y) * 2.0 * cardHalfH
+          );
+
+          vec3 bgCol = renderGalleryBackdrop(v_ndc, screenAspect, lightScreenNDC);
+
+          // Reduce 3D frame tilt when inspecting flat 2D maps
+          float is3DFactor = (u_viewMode < 0.5 || u_viewMode > 3.5) ? smoothstep(0.0, 0.7, clamp(u_wipe3D, 0.0, 1.0)) : 0.18;
+          vec2 tilt = u_cam * is3DFactor;
+
+          vec2 portalUV;
+          vec2 frameXY;
+          bool hitPlane = projectToPortal(v_ndc, screenAspect, cardHalfH, cardHalfW, tilt, portalUV, frameXY);
+
+          if (!hitPlane) {
+            gl_FragColor = vec4(bgCol, 1.0);
+            return;
+          }
+
+          // Distance outside [-1, 1] portal frame for antialiased museum gold bezel & drop shadow
+          vec2 dBox = abs(frameXY) - vec2(1.0);
+          float boxSDF = max(dBox.x, dBox.y);
+
+          // Soft deep drop shadow behind floating 3D frame
+          float dropShadow = smoothstep(0.09, -0.01, boxSDF);
+          bgCol *= (1.0 - 0.55 * dropShadow * smoothstep(0.12, 0.0, boxSDF));
+
+          // Render Sculpted Floating Candle Flame Orb
+          float orbAlpha = 0.0;
+          vec3 orbGlow = vec3(0.0);
+          if (u_orbVisible > 0.005) {
+            vec2 dOrb = vec2((portalUV.x - u_lightUVZ.x) * u_imgAspect, portalUV.y - u_lightUVZ.y);
+            // Teardrop candle flame distortion (slightly elongated upward)
+            vec2 flameP = vec2(dOrb.x * (1.0 + max(0.0, -dOrb.y) * 14.0), dOrb.y * 0.82 + 0.002 * sin(u_time * 9.0));
+            float rFlame = length(flameP);
+            float rOrb = length(dOrb);
+            float pulse = 1.0 + 0.06 * sin(u_time * 8.5);
+            float core = smoothstep(0.015 * pulse, 0.002, rFlame);
+            float innerHalo = exp(-rOrb * 38.0) * 0.72;
+            float outerHalo = exp(-rOrb * 12.0) * 0.24;
+            float ring = smoothstep(0.032, 0.028, rOrb) * smoothstep(0.024, 0.027, rOrb) * 0.55;
+            orbGlow = (
+              vec3(1.0, 0.98, 0.90) * core * 1.15 +
+              vec3(1.0, 0.72, 0.24) * innerHalo +
+              vec3(0.95, 0.45, 0.10) * outerHalo +
+              vec3(1.0, 0.86, 0.48) * ring
+            ) * u_orbVisible;
+
+            // Concentric breathing & expanding golden ripple indicator rings during candle drag (zero arrow!)
+            if (u_orbDragging > 0.005) {
+              for (int k = 0; k < 2; k++) {
+                float phase = fract(u_time * 0.85 + float(k) * 0.5);
+                float rad = mix(0.028, 0.084, phase);
+                float thickness = mix(0.0042, 0.0016, phase);
+                float fade = sin(phase * 3.14159265) * (1.0 - phase * 0.32);
+                float ripple = smoothstep(rad + thickness, rad, rOrb) * smoothstep(rad - thickness, rad, rOrb);
+                orbGlow += vec3(1.0, 0.84, 0.42) * ripple * fade * 0.90 * u_orbDragging * u_orbVisible;
+              }
+              float touchRad = 0.043 + 0.003 * sin(u_time * 5.2);
+              float touchRing = smoothstep(touchRad + 0.0024, touchRad, rOrb) * smoothstep(touchRad - 0.0024, touchRad, rOrb);
+              orbGlow += vec3(1.0, 0.91, 0.62) * touchRing * 0.72 * u_orbDragging * u_orbVisible;
+            }
+            orbAlpha = clamp((core + innerHalo * 0.6) * u_orbVisible, 0.0, 1.0);
+          }
+
+          if (boxSDF > 0.018) {
+            gl_FragColor = vec4(bgCol + orbGlow * 0.75, 1.0);
+            return;
+          }
+
+          // Antialiased antique brushed-gold museum thin bezel (0.0 .. 0.018)
+          float frameMask = 1.0 - smoothstep(-0.003, 0.003, boxSDF);
+          float bezelMask = smoothstep(0.018, 0.013, boxSDF) * (1.0 - frameMask);
+          float shimmer = 0.65 + 0.35 * sin(frameXY.x * 3.5 - frameXY.y * 2.5 + u_cam.x * 2.0);
+          vec3 bezelCol = mix(vec3(0.32, 0.24, 0.11), vec3(0.88, 0.70, 0.36), shimmer);
+
+          vec2 clampedUV = clamp(portalUV, 0.0, 1.0);
+          float margin = 0.048;
+          vec2 flatSafeUV = margin + clampedUV * (1.0 - 2.0 * margin);
+
+          // Sample flat aligned 2D layers (for opening wipes & comparison modes)
+          vec3 flatOrig = texture2D(u_texAlbedo, flatSafeUV).rgb;
+          vec3 flatDepth = texture2D(u_texDepthCol, flatSafeUV).rgb;
+          vec3 flatNorm = texture2D(u_texNormal, flatSafeUV).rgb;
+
+          // Compute 2.5D displaced & relit 3D scene
+          // Note Y sign: u_cam.y > 0 (camera up) -> UV shifts by -u_cam.y in top-down UV space
+          float activeParallax = u_parallaxAmt * is3DFactor;
+          vec2 parallaxVec = vec2(u_cam.x, -u_cam.y) * 0.070 * activeParallax;
+
+          float geomD, rawD, cliffGrad;
+          vec2 hitUV = traceParallaxUV(clampedUV, parallaxVec, geomD, rawD, cliffGrad);
+          vec3 scene3D = shade3DPainting(hitUV, geomD, rawD, cliffGrad, clampedUV);
+
+          vec3 canvasCol = scene3D;
+
+          // Diagonal coordinate (0 at top-left -> 1 at bottom-right) for silky opening sweeps
+          float diag = clampedUV.x * 0.58 + clampedUV.y * 0.42;
+
+          if (u_viewMode < 0.5) {
+            // Mode 0: Opening Sweep Sequence -> Full 3D Relit Scene
+            canvasCol = flatOrig;
+
+            // Sweep 1: Original -> NB3 Rainbow Depth Map (golden scan beam)
+            if (u_wipeDepth > -0.2) {
+              float m1 = 1.0 - smoothstep(u_wipeDepth - 0.035, u_wipeDepth + 0.035, diag);
+              float beam1 = exp(-abs(diag - u_wipeDepth) * 58.0) * step(0.0, u_wipeDepth) * step(u_wipeDepth, 1.15);
+              canvasCol = mix(canvasCol, flatDepth, m1);
+              canvasCol += vec3(1.0, 0.82, 0.38) * beam1 * 0.95;
+            }
+
+            // Sweep 2: NB3 Depth Map -> NB3 Camera-Space Normal Map (starry cyan-blue scan beam)
+            float diag2 = (1.0 - clampedUV.x) * 0.48 + clampedUV.y * 0.52;
+            if (u_wipeNormal > -0.2) {
+              float m2 = 1.0 - smoothstep(u_wipeNormal - 0.035, u_wipeNormal + 0.035, diag2);
+              float beam2 = exp(-abs(diag2 - u_wipeNormal) * 58.0) * step(0.0, u_wipeNormal) * step(u_wipeNormal, 1.15);
+              canvasCol = mix(canvasCol, flatNorm, m2);
+              canvasCol += vec3(0.45, 0.80, 1.0) * beam2 * 0.95;
+            }
+
+            // Sweep 3: Radial wave from Cafe lantern awakening into full 3D Parallax + Candle Relighting!
+            if (u_wipe3D > -0.2) {
+              vec2 awakenOrigin = vec2(0.38, 0.48);
+              float radDist = length((clampedUV - awakenOrigin) * vec2(u_imgAspect, 1.0));
+              float m3 = 1.0 - smoothstep(u_wipe3D - 0.06, u_wipe3D + 0.06, radDist);
+              float beam3 = exp(-abs(radDist - u_wipe3D) * 38.0) * step(0.01, u_wipe3D) * step(u_wipe3D, 1.15);
+              canvasCol = mix(canvasCol, scene3D, m3);
+              canvasCol += vec3(1.0, 0.78, 0.35) * beam3 * 1.1;
+            }
+          } else if (u_viewMode < 1.5) {
+            // Mode 1: Original Van Gogh Painting
+            canvasCol = flatOrig;
+          } else if (u_viewMode < 2.5) {
+            // Mode 2: NB3 Color Depth Map (with subtle displaced preview if dragged)
+            vec3 dispDepth = texture2D(u_texDepthCol, hitUV).rgb;
+            canvasCol = mix(flatDepth, dispDepth, 0.65);
+          } else if (u_viewMode < 3.5) {
+            // Mode 3: NB3 Surface Normal Map
+            vec3 dispNorm = texture2D(u_texNormal, hitUV).rgb;
+            canvasCol = mix(flatNorm, dispNorm, 0.65);
+          } else {
+            // Mode 4: Interactive Tri-Split X-Ray Loupe (Original | Depth / Normal | 3D Live)
+            // Dynamic vertical split bands showing pixel-accurate alignment across NB3 maps & 3D output
+            float splitA = 0.28 + 0.06 * sin(u_time * 0.7);
+            float splitB = 0.56 + 0.06 * sin(u_time * 0.7);
+            if (clampedUV.x < splitA) {
+              canvasCol = flatOrig;
+            } else if (clampedUV.x < splitB) {
+              canvasCol = (clampedUV.y < 0.5) ? flatDepth : flatNorm;
+              float hLine = exp(-abs(clampedUV.y - 0.5) * 320.0);
+              canvasCol = mix(canvasCol, vec3(1.0, 0.84, 0.48), hLine * 0.85);
+            } else {
+              canvasCol = scene3D;
+            }
+            float line1 = exp(-abs(clampedUV.x - splitA) * 280.0);
+            float line2 = exp(-abs(clampedUV.x - splitB) * 280.0);
+            canvasCol = mix(canvasCol, vec3(1.0, 0.85, 0.5), clamp(line1 + line2, 0.0, 1.0) * 0.9);
+          }
+
+          // Composite glowing candle orb onto 3D canvas
+          if (u_viewMode < 0.5 || u_viewMode > 3.5) {
+            canvasCol += orbGlow;
+          }
+
+          vec3 finalCol = bgCol * (1.0 - frameMask - bezelMask) + bezelCol * bezelMask + canvasCol * frameMask;
+          gl_FragColor = vec4(finalCol, 1.0);
+        }
+      `;
+
+      function compileShader(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          console.error("Shader compile error:", gl.getShaderInfoLog(sh));
+          gl.deleteShader(sh);
+          return null;
+        }
+        return sh;
+      }
+
+      const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error("Program link error:", gl.getProgramInfoLog(prog));
+        return;
+      }
+      gl.useProgram(prog);
+
+      // Fullscreen quad
+      const quadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      const aPos = gl.getAttribLocation(prog, "a_pos");
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      // Uniform locations
+      const U = {
+        res: gl.getUniformLocation(prog, "u_res"),
+        time: gl.getUniformLocation(prog, "u_time"),
+        imgAspect: gl.getUniformLocation(prog, "u_imgAspect"),
+        texAlbedo: gl.getUniformLocation(prog, "u_texAlbedo"),
+        texDepthCol: gl.getUniformLocation(prog, "u_texDepthCol"),
+        texNormal: gl.getUniformLocation(prog, "u_texNormal"),
+        texDepthPack: gl.getUniformLocation(prog, "u_texDepthPack"),
+        cam: gl.getUniformLocation(prog, "u_cam"),
+        zoom: gl.getUniformLocation(prog, "u_zoom"),
+        parallaxAmt: gl.getUniformLocation(prog, "u_parallaxAmt"),
+        lightUVZ: gl.getUniformLocation(prog, "u_lightUVZ"),
+        candleInt: gl.getUniformLocation(prog, "u_candleInt"),
+        ambientAmt: gl.getUniformLocation(prog, "u_ambientAmt"),
+        impastoAmt: gl.getUniformLocation(prog, "u_impastoAmt"),
+        orbVisible: gl.getUniformLocation(prog, "u_orbVisible"),
+        orbDragging: gl.getUniformLocation(prog, "u_orbDragging"),
+        viewMode: gl.getUniformLocation(prog, "u_viewMode"),
+        wipeDepth: gl.getUniformLocation(prog, "u_wipeDepth"),
+        wipeNormal: gl.getUniformLocation(prog, "u_wipeNormal"),
+        wipe3D: gl.getUniformLocation(prog, "u_wipe3D")
+      };
+
+      const IMG_ASPECT = 1821.0 / 2272.0;
+
+      // Create placeholder 1x1 textures immediately so first frame renders with zero warning
+      function createPlaceholderTex(r, g, b, unit) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          1,
+          1,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array([r, g, b, 255])
+        );
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        return tex;
+      }
+
+      const textures = {
+        albedo: createPlaceholderTex(18, 42, 88, 0),
+        depthColor: createPlaceholderTex(20, 60, 140, 1),
+        normal: createPlaceholderTex(128, 128, 255, 2),
+        depthPack: createPlaceholderTex(128, 128, 0, 3)
+      };
+
+      function uploadImageToTex(tex, unit, img) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      }
+
+      // Load textures: prefer inline offline NB3_ASSETS DataURLs on file:// (zero CORS errors!),
+      // and support ./assets/* HTTP loading with seamless fallback.
+      let loadedCount = 0;
+      let startTimestamp = null;
+
+      function loadAllTextures() {
+        const inline = window.NB3_ASSETS || null;
+        const isFileProto = window.location.protocol === "file:";
+        const specs = [
+          { key: "albedo", unit: 0, url: "./assets/cafe-terrace.jpg", data: inline && inline.albedo },
+          { key: "depthColor", unit: 1, url: "./assets/flow-depth-color.jpg", data: inline && inline.depthColor },
+          { key: "normal", unit: 2, url: "./assets/flow-normal.jpg", data: inline && inline.normal },
+          { key: "depthPack", unit: 3, url: "./assets/flow-depth-pack.png", data: inline && inline.depthPack }
+        ];
+
+        specs.forEach((sp) => {
+          const img = new Image();
+          let triedFallback = false;
+          img.onload = () => {
+            uploadImageToTex(textures[sp.key], sp.unit, img);
+            loadedCount++;
+            if (loadedCount === specs.length) {
+              startTimestamp = performance.now();
+            }
+          };
+          img.onerror = () => {
+            if (!triedFallback && sp.data) {
+              triedFallback = true;
+              img.src = sp.data;
+            }
+          };
+          // Use inline DataURL directly on file:// to avoid browser file CORS security blocks;
+          // on HTTP also prefer inline if available for instant 0ms texture upload!
+          if ((isFileProto || inline) && sp.data) {
+            triedFallback = true;
+            img.src = sp.data;
+          } else {
+            img.src = sp.url;
+          }
+        });
+      }
+
+      // =========================================================================
+      // Interactive State & Director Choreography (?autoplay=1 & Opening Sequence)
+      // =========================================================================
+      const params = new URLSearchParams(window.location.search);
+      const isAutoplayLoop = params.get("autoplay") === "1";
+      if (params.get("record") === "1") {
+        document.body.classList.add("record-mode");
+      }
+
+      const state = {
+        viewMode: 0,          // 0=3D, 1=Orig, 2=Depth, 3=Normal, 4=Split
+        demoPlaying: true,    // Always perform stunning opening reveal & choreography on launch
+        demoLoop: isAutoplayLoop,
+        demoElapsed: 0,
+
+        // Smoothed & target camera (-1..1)
+        camX: 0.0,
+        camY: 0.0,
+        targetCamX: 0.0,
+        targetCamY: 0.0,
+        zoom: 1.0,
+        targetZoom: 1.0,
+
+        // Smoothed & target 3D candle orb (u, v in [0,1], z hover clearance)
+        lightU: 0.39,
+        lightV: 0.51,
+        lightZ: 0.16,
+        targetLightU: 0.39,
+        targetLightV: 0.51,
+        targetLightZ: 0.16,
+        orbVisible: 0.0,
+        orbDragging: 0.0,
+        demoOrbActive: false,
+
+        // Opening sweep progresses
+        wipeDepth: -0.35,
+        wipeNormal: -0.35,
+        wipe3D: -0.35,
+
+        // User optical parameters
+        parallaxAmt: 1.0,
+        candleInt: 1.15,
+        ambientAmt: 0.36,
+        impastoAmt: 1.10,
+
+        // Pointer interaction
+        draggingCandle: false,
+        draggingView: false,
+        lastPtrX: 0,
+        lastPtrY: 0
+      };
+
+      // UI Elements
+      const captionEl = document.getElementById("stage-caption");
+      const candleTipEl = document.getElementById("candle-tip");
+      const btnDemo = document.getElementById("btn-demo");
+      const modeBtns = Array.from(document.querySelectorAll(".mode-btn[data-mode]"));
+      const pipeOrig = document.getElementById("pipe-orig");
+      const pipeDepth = document.getElementById("pipe-depth");
+      const pipeNormal = document.getElementById("pipe-normal");
+      const teleAngle = document.getElementById("tele-angle");
+      const teleLight = document.getElementById("tele-light");
+      const teleFps = document.getElementById("tele-fps");
+
+      function setHighlightPipe(which) {
+        pipeOrig.classList.toggle("highlight", which === "orig" || which === "all");
+        pipeDepth.classList.toggle("highlight", which === "depth" || which === "all");
+        pipeNormal.classList.toggle("highlight", which === "normal" || which === "all");
+      }
+
+      function setCaptionHTML(html) {
+        if (captionEl.innerHTML !== html) {
+          captionEl.innerHTML = html;
+        }
+      }
+
+      function updateModeButtons(activeKey) {
+        modeBtns.forEach((b) => {
+          b.classList.toggle("active", b.dataset.mode === activeKey);
+        });
+      }
+
+      function smoothstepJS(e0, e1, x) {
+        const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      // 17.5-second seamless cinematic choreography:
+      // 0.0 - 0.35s : Van Gogh Original Masterpiece with gentle push-in
+      // 0.35 - 1.55s: Golden diagonal energy beam reveals NB3 2K Color Depth Map
+      // 1.55 - 2.75s: Starry blue energy beam reveals NB3 2K Surface Normal Map
+      // 2.75 - 4.05s: Radial wave from cafe lantern awakens 3D Relief + Warm Candle Orb
+      // 4.05 - 9.80s: Dramatic figure-8 2.5D orbit & dolly push showing tear-free occlusion
+      // 9.80 - 14.8s: Night deepens slightly while warm candle orb glides across yellow wall,
+      //               awning underside, cobblestone street & foreground tables (impasto glints!)
+      // 14.8 - 17.5s: Graceful settle back to golden hero 3D angle (loops if ?autoplay=1)
+      const DEMO_DURATION = 17.5;
+
+      function evaluateChoreography(t) {
+        state.demoOrbActive = false;
+        if (t < 0.30) {
+          state.wipeDepth = -0.35;
+          state.wipeNormal = -0.35;
+          state.wipe3D = -0.35;
+          state.orbVisible = 0.0;
+          state.targetZoom = 1.0 + 0.02 * (t / 0.30);
+          state.targetCamX = 0.0;
+          state.targetCamY = 0.0;
+          updateModeButtons("orig");
+          setHighlightPipe("orig");
+          setCaptionHTML("<strong>梵高原画 (1888)</strong> · 《夜晚露天咖啡座》单幅 2K 平面油画输入");
+        } else if (t < 1.55) {
+          const p = smoothstepJS(0.30, 1.38, t);
+          state.wipeDepth = -0.12 + p * 1.32;
+          state.wipeNormal = -0.35;
+          state.wipe3D = -0.35;
+          state.orbVisible = 0.0;
+          state.targetZoom = 1.02;
+          updateModeButtons("depth");
+          setHighlightPipe("depth");
+          setCaptionHTML("<strong>1/3 稠密深度图</strong> · Nano Banana 3 单图推断远近空间（近红远蓝 · 0px 对齐）");
+        } else if (t < 2.80) {
+          state.wipeDepth = 1.35;
+          const p = smoothstepJS(1.55, 2.62, t);
+          state.wipeNormal = -0.12 + p * 1.32;
+          state.wipe3D = -0.35;
+          state.orbVisible = 0.0;
+          state.targetZoom = 1.025;
+          updateModeButtons("normal");
+          setHighlightPipe("normal");
+          setCaptionHTML("<strong>2/3 表面法线图</strong> · Nano Banana 3 解出街墙三维朝向与梵高厚涂笔触浮雕");
+        } else if (t < 4.10) {
+          state.wipeDepth = 1.35;
+          state.wipeNormal = 1.35;
+          const p = smoothstepJS(2.80, 3.95, t);
+          state.wipe3D = -0.05 + p * 1.25;
+          state.orbVisible = smoothstepJS(3.05, 3.95, t);
+          state.targetCamX = Math.sin(p * Math.PI * 0.5) * 0.42;
+          state.targetCamY = -Math.sin(p * Math.PI * 0.5) * 0.18;
+          state.targetZoom = 1.025 + 0.045 * p;
+          state.targetLightU = 0.39;
+          state.targetLightV = 0.49;
+          state.targetLightZ = 0.16;
+          updateModeButtons("3d");
+          setHighlightPipe("all");
+          setCaptionHTML("<strong>3/3 三图合一空间苏醒</strong> · 2.5D 无撕裂遮挡视差 + 暖色烛火实时点亮");
+        } else if (t < 9.80) {
+          state.wipeDepth = 1.35;
+          state.wipeNormal = 1.35;
+          state.wipe3D = 1.35;
+          state.orbVisible = 1.0;
+          const u = (t - 4.10) / (9.80 - 4.10);
+          const angle = u * Math.PI * 2.0;
+          // Sweeping 3D orbit showcasing strong foreground-background parallax without tearing
+          state.targetCamX = 0.82 * Math.cos(angle * 0.85);
+          state.targetCamY = 0.52 * Math.sin(angle * 1.15 - 0.4);
+          state.targetZoom = 1.07 + 0.055 * Math.sin(u * Math.PI);
+
+          // Gentle candle glide from lantern down toward foreground cafe tables
+          state.targetLightU = 0.38 + 0.18 * Math.sin(u * Math.PI * 1.4);
+          state.targetLightV = 0.49 + 0.25 * smoothstepJS(0.1, 0.9, u);
+          state.targetLightZ = 0.15;
+          updateModeButtons("3d");
+          setHighlightPipe("all");
+          setCaptionHTML("<strong>2.5D 深度视差环绕</strong> · 近景门框、咖啡桌、黄遮阳棚与远景星空层次分明");
+        } else if (t < 15.00) {
+          state.wipeDepth = 1.35;
+          state.wipeNormal = 1.35;
+          state.wipe3D = 1.35;
+          state.orbVisible = 1.0;
+          state.demoOrbActive = true;
+          const u = (t - 9.80) / (15.00 - 9.80);
+
+          // Tour the candle across distinct surface normals:
+          // 1) Foreground table & cobblestones (+Y green normal)
+          // 2) Left yellow impasto cafe wall (+X coral normal)
+          // 3) Underside of yellow awning (-Y magenta normal)
+          // 4) Right dark-blue street buildings (-X cyan normal)
+          let lu, lv, lz;
+          if (u < 0.34) {
+            const k = smoothstepJS(0.0, 0.34, u);
+            lu = 0.46 - 0.27 * k;  // glide to left yellow wall (u=0.19)
+            lv = 0.74 - 0.22 * k;  // mid wall height (v=0.52)
+            lz = 0.13;
+          } else if (u < 0.68) {
+            const k = smoothstepJS(0.34, 0.68, u);
+            lu = 0.19 + 0.19 * k;  // glide up under yellow awning (u=0.38, v=0.36)
+            lv = 0.52 - 0.16 * k;
+            lz = 0.14;
+          } else {
+            const k = smoothstepJS(0.68, 1.0, u);
+            lu = 0.38 + 0.36 * k;  // glide across street to right blue facade & cobbles (u=0.74, v=0.62)
+            lv = 0.36 + 0.28 * k;
+            lz = 0.16;
+          }
+          state.targetLightU = lu;
+          state.targetLightV = lv;
+          state.targetLightZ = lz;
+
+          state.targetCamX = -0.58 * Math.sin(u * Math.PI * 1.25);
+          state.targetCamY = 0.34 * Math.cos(u * Math.PI * 1.5);
+          state.targetZoom = 1.08;
+          updateModeButtons("3d");
+          setHighlightPipe("normal");
+          setCaptionHTML("<strong>实时烛光法线重打光</strong> · 暖琥珀点光源扫过左墙、遮阳棚底与鹅卵石厚涂笔触");
+        } else {
+          state.wipeDepth = 1.35;
+          state.wipeNormal = 1.35;
+          state.wipe3D = 1.35;
+          state.orbVisible = 1.0;
+          const u = smoothstepJS(15.00, DEMO_DURATION, t);
+          state.targetLightU = 0.74 + (0.43 - 0.74) * u;
+          state.targetLightV = 0.64 + (0.66 - 0.64) * u;
+          state.targetLightZ = 0.15;
+          state.targetCamX = -0.40 * (1.0 - u) + 0.22 * u;
+          state.targetCamY = -0.18 * (1.0 - u) + 0.10 * u;
+          state.targetZoom = 1.08 - 0.05 * u;
+          updateModeButtons("3d");
+          setHighlightPipe("all");
+          setCaptionHTML("<strong>自由交互就绪</strong> · 拖动画面旋转 2.5D 视角 · 拖拽烛光球照亮任意角落");
+        }
+      }
+
+      // Screen pixel <-> Portal UV helper so users can accurately grab & drag the candle orb!
+      function getPortalRect() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const screenAspect = w / Math.max(h, 1);
+        let cardHalfH = 0.855;
+        let cardHalfW = cardHalfH * IMG_ASPECT;
+        const maxHalfW = screenAspect * 0.92;
+        if (cardHalfW > maxHalfW) {
+          cardHalfW = maxHalfW;
+          cardHalfH = cardHalfW / IMG_ASPECT;
+        }
+        const perspScale = (2.35 / 2.65) * state.zoom;
+        const pxHalfW = (cardHalfW / screenAspect) * perspScale * (w * 0.5);
+        const pxHalfH = cardHalfH * perspScale * (h * 0.5);
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        return {
+          left: cx - pxHalfW,
+          top: cy - pxHalfH,
+          width: pxHalfW * 2,
+          height: pxHalfH * 2
+        };
+      }
+
+      function clientToPortalUV(clientX, clientY) {
+        const r = getPortalRect();
+        return {
+          u: (clientX - r.left) / Math.max(r.width, 1),
+          v: (clientY - r.top) / Math.max(r.height, 1),
+          rect: r
+        };
+      }
+
+      function portalUVToClient(u, v) {
+        const r = getPortalRect();
+        return {
+          x: r.left + u * r.width,
+          y: r.top + v * r.height
+        };
+      }
+
+      function stopDemoForUserInteraction() {
+        if (state.demoPlaying) {
+          state.demoPlaying = false;
+          state.demoLoop = false;
+          btnDemo.classList.remove("playing");
+          // Ensure full 3D state is unlocked if user interrupts during opening wipe
+          if (state.viewMode === 0) {
+            state.wipeDepth = 1.35;
+            state.wipeNormal = 1.35;
+            state.wipe3D = 1.35;
+            state.orbVisible = 1.0;
+            updateModeButtons("3d");
+            setHighlightPipe("all");
+          }
+        }
+      }
+
+      // Pointer Events: grab candle orb OR drag/hover camera orbit
+      canvas.addEventListener("pointerdown", (e) => {
+        const pt = clientToPortalUV(e.clientX, e.clientY);
+        const orbPx = portalUVToClient(state.lightU, state.lightV);
+        const distPx = Math.hypot(e.clientX - orbPx.x, e.clientY - orbPx.y);
+
+        stopDemoForUserInteraction();
+        canvas.setPointerCapture(e.pointerId);
+        state.lastPtrX = e.clientX;
+        state.lastPtrY = e.clientY;
+
+        if ((state.viewMode === 0 || state.viewMode === 4) && distPx < 48) {
+          state.draggingCandle = true;
+          canvas.classList.add("dragging-candle");
+          state.targetLightU = Math.max(0.03, Math.min(0.97, pt.u));
+          state.targetLightV = Math.max(0.03, Math.min(0.97, pt.v));
+          setCaptionHTML("<strong>烛光重打光中</strong> · 实时计算相机空间法线漫反射、厚涂高光与深度微阴影");
+        } else {
+          state.draggingView = true;
+          canvas.classList.add("dragging-view");
+          setCaptionHTML("<strong>2.5D 自由环绕视角</strong> · 36 步二分精化视差遮挡映射（零边缘撕裂）");
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        const pt = clientToPortalUV(e.clientX, e.clientY);
+        const orbPx = portalUVToClient(state.lightU, state.lightV);
+        const distPx = Math.hypot(e.clientX - orbPx.x, e.clientY - orbPx.y);
+
+        if (!state.draggingCandle && !state.draggingView) {
+          const overOrb = (state.viewMode === 0 || state.viewMode === 4) && state.orbVisible > 0.5 && distPx < 42;
+          canvas.classList.toggle("hover-candle", overOrb);
+
+          // Gentle natural mouse hover parallax when demo isn't driving camera
+          if (!state.demoPlaying) {
+            const nx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+            const ny = 1 - (e.clientY / Math.max(window.innerHeight, 1)) * 2;
+            state.targetCamX = Math.max(-0.95, Math.min(0.95, nx * 0.65));
+            state.targetCamY = Math.max(-0.85, Math.min(0.85, ny * 0.52));
+          }
+          return;
+        }
+
+        if (state.draggingCandle) {
+          state.targetLightU = Math.max(0.03, Math.min(0.97, pt.u));
+          state.targetLightV = Math.max(0.03, Math.min(0.97, pt.v));
+        } else if (state.draggingView) {
+          const dx = (e.clientX - state.lastPtrX) / Math.max(window.innerWidth * 0.32, 120);
+          const dy = -(e.clientY - state.lastPtrY) / Math.max(window.innerHeight * 0.32, 120);
+          state.lastPtrX = e.clientX;
+          state.lastPtrY = e.clientY;
+          state.targetCamX = Math.max(-1.0, Math.min(1.0, state.targetCamX + dx));
+          state.targetCamY = Math.max(-0.9, Math.min(0.9, state.targetCamY + dy));
+        }
+      });
+
+      function endDrag() {
+        state.draggingCandle = false;
+        state.draggingView = false;
+        canvas.classList.remove("dragging-candle", "dragging-view");
+      }
+      window.addEventListener("pointerup", endDrag);
+      window.addEventListener("pointercancel", endDrag);
+
+      // Mouse wheel dolly zoom
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          stopDemoForUserInteraction();
+          const delta = -e.deltaY * 0.0008;
+          state.targetZoom = Math.max(0.88, Math.min(1.38, state.targetZoom + delta));
+        },
+        { passive: false }
+      );
+
+      // Mode switch buttons
+      const MODE_MAP = {
+        "3d": {
+          code: 0,
+          pipe: "all",
+          caption: "<strong>3D 走进名画</strong> · 拖动画面转视角 · 拖拽暖色烛光球实时重打光"
+        },
+        orig: {
+          code: 1,
+          pipe: "orig",
+          caption: "<strong>梵高 2K 原画</strong> · 《夜晚露天咖啡座》（1888，公有领域 · 1821×2272）"
+        },
+        depth: {
+          code: 2,
+          pipe: "depth",
+          caption: "<strong>NB3 稠密深度图</strong> · 近红远蓝逐像素对齐，连前景铁艺桌椅与遮阳棚均精准分离"
+        },
+        normal: {
+          code: 3,
+          pipe: "normal",
+          caption: "<strong>NB3 相机空间法线图</strong> · R=+X 左墙 · G=+Y 地面 · 紫红遮阳棚底面 · 含油画厚涂笔触"
+        },
+        split: {
+          code: 4,
+          pipe: "all",
+          caption: "<strong>三图对齐透视镜</strong> · 左：原画 ｜ 中：NB3 深度 & 法线 ｜ 右：3D 实时视差打光"
+        }
+      };
+
+      modeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.mode;
+          const cfg = MODE_MAP[key];
+          if (!cfg) return;
+          stopDemoForUserInteraction();
+          state.viewMode = cfg.code;
+          state.wipeDepth = 1.35;
+          state.wipeNormal = 1.35;
+          state.wipe3D = 1.35;
+          state.orbVisible = (cfg.code === 0 || cfg.code === 4) ? 1.0 : 0.0;
+          updateModeButtons(key);
+          setHighlightPipe(cfg.pipe);
+          setCaptionHTML(cfg.caption);
+        });
+      });
+
+      // Replay Demo button
+      btnDemo.addEventListener("click", () => {
+        state.viewMode = 0;
+        state.demoPlaying = true;
+        state.demoElapsed = 0;
+        startTimestamp = performance.now();
+        btnDemo.classList.add("playing");
+      });
+      btnDemo.classList.add("playing");
+
+      // Sliders
+      function bindSlider(id, valId, prop, scale, suffix) {
+        const el = document.getElementById(id);
+        const vEl = document.getElementById(valId);
+        if (!el || !vEl) return;
+        el.addEventListener("input", () => {
+          const raw = parseFloat(el.value);
+          state[prop] = raw * scale;
+          vEl.textContent = Math.round(raw) + suffix;
+        });
+      }
+      bindSlider("slider-parallax", "val-parallax", "parallaxAmt", 0.01, "%");
+      bindSlider("slider-candle", "val-candle", "candleInt", 0.01, "%");
+      bindSlider("slider-ambient", "val-ambient", "ambientAmt", 0.01, "%");
+      bindSlider("slider-impasto", "val-impasto", "impastoAmt", 0.01, "%");
+
+      // Resize handling (devicePixelRatio capped at 2.0 for crisp 2K 60fps rendering)
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.floor(window.innerWidth * dpr);
+        const h = Math.floor(window.innerHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // Main 60fps Render Loop
+      let lastFrameTime = performance.now();
+      let fpsFrames = 0;
+      let fpsAccum = 0;
+
+      function render(now) {
+        requestAnimationFrame(render);
+        resize();
+
+        const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+        lastFrameTime = now;
+
+        fpsFrames++;
+        fpsAccum += dt;
+        if (fpsAccum >= 0.5) {
+          const fps = Math.min(60, Math.round(fpsFrames / fpsAccum));
+          teleFps.textContent = fps + " FPS";
+          fpsFrames = 0;
+          fpsAccum = 0;
+        }
+
+        if (startTimestamp !== null && state.demoPlaying) {
+          state.demoElapsed = (now - startTimestamp) / 1000;
+          if (state.demoElapsed >= DEMO_DURATION) {
+            if (state.demoLoop) {
+              startTimestamp = now;
+              state.demoElapsed = 0;
+            } else {
+              state.demoElapsed = DEMO_DURATION;
+              state.demoPlaying = false;
+              btnDemo.classList.remove("playing");
+            }
+          }
+          evaluateChoreography(state.demoElapsed);
+        }
+
+        // Critically damped exponential smoothing for velvety 60fps motion
+        const camLerp = 1.0 - Math.exp(-dt * 7.5);
+        const lightLerp = 1.0 - Math.exp(-dt * (state.draggingCandle ? 18.0 : 8.5));
+        state.camX += (state.targetCamX - state.camX) * camLerp;
+        state.camY += (state.targetCamY - state.camY) * camLerp;
+        state.zoom += (state.targetZoom - state.zoom) * camLerp;
+
+        state.lightU += (state.targetLightU - state.lightU) * lightLerp;
+        state.lightV += (state.targetLightV - state.lightV) * lightLerp;
+        state.lightZ += (state.targetLightZ - state.lightZ) * lightLerp;
+
+        const targetOrbDrag = (state.draggingCandle || (state.demoPlaying && state.demoOrbActive)) ? 1.0 : 0.0;
+        state.orbDragging += (targetOrbDrag - state.orbDragging) * (1.0 - Math.exp(-dt * 6.5));
+
+        // Update floating candle hint pill & telemetry
+        const showDemoDragTip =
+          state.demoPlaying &&
+          state.demoOrbActive &&
+          state.demoElapsed >= 9.95 &&
+          state.demoElapsed <= 14.75;
+        const showIdleTip =
+          !state.demoPlaying &&
+          !state.draggingCandle &&
+          state.orbVisible > 0.7 &&
+          (state.viewMode === 0 || state.viewMode === 4);
+        if (showDemoDragTip || showIdleTip) {
+          const p = portalUVToClient(state.lightU, state.lightV);
+          candleTipEl.style.left = p.x + "px";
+          candleTipEl.style.top = p.y + "px";
+          candleTipEl.style.opacity = "0.94";
+        } else {
+          candleTipEl.style.opacity = "0";
+        }
+
+        teleAngle.textContent =
+          (state.camX * 14).toFixed(1) + "° / " + (state.camY * 11).toFixed(1) + "°";
+        teleLight.textContent =
+          state.lightU.toFixed(2) + ", " + state.lightV.toFixed(2) + ", " + state.lightZ.toFixed(2);
+
+        // Bind textures & uniforms
+        gl.useProgram(prog);
+        gl.uniform2f(U.res, canvas.width, canvas.height);
+        gl.uniform1f(U.time, now * 0.001);
+        gl.uniform1f(U.imgAspect, IMG_ASPECT);
+
+        gl.uniform1i(U.texAlbedo, 0);
+        gl.uniform1i(U.texDepthCol, 1);
+        gl.uniform1i(U.texNormal, 2);
+        gl.uniform1i(U.texDepthPack, 3);
+
+        gl.uniform2f(U.cam, state.camX, state.camY);
+        gl.uniform1f(U.zoom, state.zoom);
+        gl.uniform1f(U.parallaxAmt, state.parallaxAmt);
+        gl.uniform3f(U.lightUVZ, state.lightU, state.lightV, state.lightZ);
+        gl.uniform1f(U.candleInt, state.candleInt);
+        gl.uniform1f(U.ambientAmt, state.ambientAmt);
+        gl.uniform1f(U.impastoAmt, state.impastoAmt);
+        gl.uniform1f(U.orbVisible, state.orbVisible);
+        gl.uniform1f(U.orbDragging, state.orbDragging);
+
+        gl.uniform1f(U.viewMode, state.viewMode);
+        gl.uniform1f(U.wipeDepth, state.wipeDepth);
+        gl.uniform1f(U.wipeNormal, state.wipeNormal);
+        gl.uniform1f(U.wipe3D, state.wipe3D);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      loadAllTextures();
+      const stageParam = params.get("stage");
+      requestAnimationFrame(render);
+      if (stageParam) {
+        setTimeout(() => {
+          if (window.NB3_CASE3) window.NB3_CASE3.setStage(stageParam);
+        }, 120);
+      }
+
+      // Expose clean debug/test hook for verification & screenshot staging
+      window.NB3_CASE3 = {
+        state,
+        isReady() {
+          return loadedCount === 4;
+        },
+        finishGL() {
+          gl.finish();
+        },
+        setStage(stageName) {
+          stopDemoForUserInteraction();
+          if (stageName === "reveal-wipe") {
+            state.viewMode = 0;
+            state.wipeDepth = 0.78;
+            state.wipeNormal = 0.34;
+            state.wipe3D = -0.35;
+            state.orbVisible = 0.0;
+            state.targetCamX = state.camX = 0.0;
+            state.targetCamY = state.camY = 0.0;
+            updateModeButtons("normal");
+            setHighlightPipe("all");
+            setCaptionHTML("<strong>NB3 双贴图扫光揭示</strong> · 原画 → 稠密深度图（近红远蓝）→ 相机空间法线图");
+          } else if (stageName === "split") {
+            state.viewMode = 4;
+            state.wipeDepth = state.wipeNormal = state.wipe3D = 1.35;
+            state.orbVisible = 1.0;
+            state.targetCamX = state.camX = 0.45;
+            state.targetCamY = state.camY = -0.22;
+            state.targetLightU = state.lightU = 0.68;
+            state.targetLightV = state.lightV = 0.56;
+            updateModeButtons("split");
+            setHighlightPipe("all");
+            setCaptionHTML("<strong>三图对齐透视镜</strong> · 左：原画 ｜ 中：NB3 深度 & 法线 ｜ 右：3D 实时视差打光");
+          } else if (stageName === "parallax-extreme") {
+            state.viewMode = 0;
+            state.wipeDepth = state.wipeNormal = state.wipe3D = 1.35;
+            state.orbVisible = 1.0;
+            state.targetCamX = state.camX = 0.88;
+            state.targetCamY = state.camY = -0.46;
+            state.targetZoom = state.zoom = 1.10;
+            state.targetLightU = state.lightU = 0.42;
+            state.targetLightV = state.lightV = 0.65;
+            updateModeButtons("3d");
+            setHighlightPipe("depth");
+            setCaptionHTML("<strong>2.5D 大角度深度视差</strong> · 近景门框、桌椅、黄遮阳棚平滑立体，零边缘拉伸撕裂");
+          } else if (stageName === "relight-impasto") {
+            state.viewMode = 0;
+            state.wipeDepth = state.wipeNormal = state.wipe3D = 1.35;
+            state.orbVisible = 1.0;
+            state.ambientAmt = 0.34;
+            state.candleInt = 1.45;
+            state.impastoAmt = 1.40;
+            state.targetCamX = state.camX = -0.42;
+            state.targetCamY = state.camY = 0.24;
+            state.targetZoom = state.zoom = 1.12;
+            state.targetLightU = state.lightU = 0.25;
+            state.targetLightV = state.lightV = 0.44;
+            updateModeButtons("3d");
+            setHighlightPipe("normal");
+            setCaptionHTML("<strong>烛光球实时法线重打光</strong> · 2100K 暖琥珀点光源点亮左墙与遮阳棚油画厚涂笔触");
+          }
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>赤壁 · Nano Banana 3 多层水墨视差画卷</title>
+  <script src="./assets-data.js"></script>
+  <style>
+    :root {
+      --ink-black: #090a0d;
+      --ink-panel: rgba(14, 15, 19, 0.76);
+      --xuan-white: #f3ece0;
+      --xuan-muted: rgba(243, 236, 224, 0.72);
+      --vermilion: #c83228;
+      --vermilion-glow: rgba(200, 50, 40, 0.55);
+      --gold: #d4a24c;
+      --gold-bright: #f0c978;
+      --gold-border: rgba(212, 162, 76, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      background: var(--ink-black);
+      color: var(--xuan-white);
+      font-family: "Songti SC", "STSong", "Noto Serif SC", "PingFang SC", "Hiragino Sans GB", serif;
+      overflow-x: hidden;
+      scrollbar-width: none;
+    }
+    html::-webkit-scrollbar, body::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Virtual scroll track for smooth wheel parallax */
+    #scroll-track {
+      height: 540vh;
+      width: 100%;
+      position: relative;
+    }
+
+    /* Fixed 100vw x 100vh viewport stage */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(56, 32, 18, 0.45) 0%, rgba(12, 12, 16, 0.96) 72%, #07080a 100%);
+      perspective: 1500px;
+    }
+
+    /* Subtle Xuan-paper ambient grain overlay */
+    #viewport::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      box-shadow: inset 0 0 110px rgba(5, 6, 8, 0.78);
+    }
+
+    /* 3D Scene Container */
+    #scene-3d {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    /* Individual Parallax Layer Wrapper */
+    .p-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    .p-layer img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Gold wireframe & badge driven deterministically by --explode-alpha in JS (zero CSS transition lag!) */
+    .layer-frame {
+      position: absolute;
+      inset: 0;
+      border: 2px solid rgba(240, 201, 120, calc(0.78 * var(--explode-alpha, 0)));
+      background-color: rgba(255, 248, 230, calc(0.03 * var(--explode-alpha, 0)));
+      box-shadow: 0 26px 80px rgba(0, 0, 0, calc(0.78 * var(--explode-alpha, 0)));
+      pointer-events: none;
+    }
+
+    .layer-tag {
+      position: absolute;
+      right: 22px;
+      left: auto;
+      top: 5%;
+      padding: 9px 18px;
+      background: rgba(12, 13, 16, 0.95);
+      border: 1.5px solid var(--gold-bright);
+      border-left: 5px solid var(--vermilion);
+      border-radius: 7px;
+      color: var(--xuan-white);
+      font-size: 26px;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      opacity: var(--tag-alpha, 0);
+      transform: translateY(calc((1 - var(--tag-alpha, 0)) * 8px));
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Step layer tags vertically along the near right side so all 5 labels are 100% separated in both 16:9 & 9:16 */
+    #layer-0 .layer-tag { top: -64px; right: 12px; }
+    #layer-1 .layer-tag { top: 15%; }
+    #layer-2 .layer-tag { top: 34%; }
+    #layer-3 .layer-tag { top: 53%; }
+    #layer-4 .layer-tag { top: 72%; }
+
+    .layer-tag .tag-accent {
+      color: var(--gold-bright);
+      font-weight: 600;
+      margin-right: 8px;
+    }
+
+    .layer-tag .tag-sub {
+      color: #ff8c7a;
+      font-size: 17px;
+      margin-left: 8px;
+    }
+
+    /* Subtle checkerboard hint on transparent layers when exploded */
+    body.is-exploded .p-layer.is-alpha .layer-frame {
+      background-image:
+        linear-gradient(45deg, rgba(243, 236, 224, 0.055) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(243, 236, 224, 0.055) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(243, 236, 224, 0.055) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(243, 236, 224, 0.055) 75%);
+      background-size: 36px 36px;
+      background-position: 0 0, 0 18px, 18px -18px, -18px 0;
+    }
+
+    /* Highlight pulse on L0 inpainted water zone during explode */
+    #inpaint-highlight {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: 5%;
+      height: 44%;
+      border: 2px dashed rgba(240, 201, 120, 0);
+      border-radius: 10px;
+      background: radial-gradient(ellipse at center, rgba(212, 162, 76, 0.18), transparent 72%);
+      opacity: var(--tag-alpha, 0);
+      border-color: rgba(240, 201, 120, calc(0.72 * var(--tag-alpha, 0)));
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding-right: 6%;
+      padding-bottom: 18px;
+    }
+    #inpaint-highlight span {
+      background: rgba(16, 14, 12, 0.92);
+      border: 1.5px solid var(--gold-bright);
+      color: var(--gold-bright);
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-size: 25px;
+      letter-spacing: 0.08em;
+    }
+
+    /* Master Original Single-Image Overlay (for opening hook & comparison) */
+    #master-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+      opacity: 1;
+      will-change: opacity, clip-path;
+    }
+    #master-overlay img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Golden scan beam during first 1.5s hook */
+    #scan-beam {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 140px;
+      z-index: 19;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(212, 162, 76, 0.18) 42%,
+        rgba(248, 224, 166, 0.85) 50%,
+        rgba(200, 50, 40, 0.25) 58%,
+        transparent 100%
+      );
+      filter: drop-shadow(0 0 18px rgba(240, 201, 120, 0.75));
+      will-change: transform, opacity;
+    }
+
+    /* Dynamic Water Shimmer & Fire Embers Canvas */
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 22;
+      pointer-events: none;
+    }
+
+    /* Finale Calligraphy Title & Cinnabar Seal Overlay (strictly inside 560px central safe zone for 9:16 & 16:9!) */
+    #finale-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 28;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      will-change: opacity, transform;
+    }
+
+    #finale-backdrop {
+      position: absolute;
+      width: 760px;
+      height: 460px;
+      border-radius: 50%;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(10, 9, 10, 0.72) 0%,
+        rgba(12, 10, 10, 0.38) 52%,
+        transparent 76%
+      );
+      pointer-events: none;
+    }
+
+    .title-lockup {
+      position: relative;
+      width: 472px;
+      max-width: 86vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateY(-10px);
+    }
+
+    #cal-img {
+      width: 416px;
+      max-width: 76vw;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 22px rgba(212, 162, 76, 0.24));
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+
+    #seal-img {
+      position: absolute;
+      right: 10px;
+      bottom: 26px;
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 14px rgba(200, 50, 40, 0.45));
+      transform-origin: center center;
+      opacity: 0;
+      transform: scale(1.65) rotate(-8deg);
+      will-change: transform, opacity;
+    }
+
+    .finale-caption {
+      position: relative;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .finale-poem {
+      font-size: 18px;
+      letter-spacing: 0.32em;
+      color: var(--xuan-white);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+      padding-left: 0.32em;
+    }
+
+    .finale-credit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: rgba(14, 13, 15, 0.82);
+      border: 1px solid var(--gold-border);
+      color: var(--gold-bright);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    }
+    .finale-credit-pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      box-shadow: 0 0 8px var(--vermilion);
+    }
+
+    /* Top Centered HUD Controls & Live Story Caption (fits inside 540px central safe zone!) */
+    #top-hud {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: min(550px, 94vw);
+    }
+
+    .mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 999px;
+      background: var(--ink-panel);
+      border: 1px solid rgba(212, 162, 76, 0.32);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--xuan-muted);
+      font-family: inherit;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      color: var(--xuan-white);
+      background: rgba(243, 236, 224, 0.08);
+    }
+
+    .mode-btn.active {
+      color: #14110d;
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      font-weight: 600;
+      box-shadow: 0 2px 12px rgba(212, 162, 76, 0.42);
+    }
+
+    #stage-banner {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(12, 13, 17, 0.86);
+      border: 1px solid rgba(212, 162, 76, 0.42);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      color: var(--xuan-white);
+      white-space: nowrap;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #stage-banner .step-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      box-shadow: 0 0 10px var(--vermilion);
+      flex-shrink: 0;
+    }
+
+    #stage-banner .step-tag {
+      color: var(--gold-bright);
+      font-weight: 600;
+    }
+
+    /* Bottom Centered Scroll Progress & NB3 Attribution (also safe in both 16:9 and 9:16!) */
+    #bottom-hud {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(11, 12, 15, 0.78);
+      border: 1px solid rgba(212, 162, 76, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 12.5px;
+      letter-spacing: 0.08em;
+      color: var(--xuan-muted);
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      width: 110px;
+      height: 3px;
+      background: rgba(243, 236, 224, 0.16);
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--vermilion), var(--gold-bright));
+      border-radius: 99px;
+    }
+
+    .nb3-badge-corner {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .nb3-badge-corner {
+        display: none;
+      }
+    }
+
+    /* Native 9:16 Portrait Viewport (e.g. 1080x1920) Responsive Enhancements */
+    @media (max-aspect-ratio: 1/1) {
+      #top-hud {
+        top: 30px;
+        gap: 13px;
+        width: min(760px, 94vw);
+      }
+      .mode-bar {
+        padding: 6px 9px;
+        gap: 8px;
+      }
+      .mode-btn {
+        font-size: 16px;
+        padding: 8px 17px;
+      }
+      #stage-banner {
+        font-size: 16px;
+        padding: 8px 20px;
+        gap: 11px;
+      }
+      #bottom-hud {
+        bottom: 30px;
+        font-size: 15.5px;
+        padding: 8px 22px;
+        gap: 16px;
+      }
+      .progress-track {
+        width: 150px;
+        height: 4px;
+      }
+      #finale-backdrop {
+        width: 900px;
+        height: 580px;
+      }
+      .title-lockup {
+        width: 610px;
+      }
+      #cal-img {
+        width: 536px;
+      }
+      #seal-img {
+        width: 68px;
+        height: 68px;
+        right: 12px;
+        bottom: 32px;
+      }
+      .finale-poem {
+        font-size: 23px;
+      }
+      .finale-credit-pill {
+        font-size: 15.5px;
+        padding: 7px 20px;
+      }
+      .layer-tag {
+        right: 18px;
+        left: auto;
+        font-size: 27px;
+        padding: 10px 18px;
+      }
+      #layer-0 .layer-tag { top: -68px; right: 10px; }
+      #layer-1 .layer-tag { top: 18%; }
+      #layer-2 .layer-tag { top: 36%; }
+      #layer-3 .layer-tag { top: 54%; }
+      #layer-4 .layer-tag { top: 72%; }
+      #inpaint-highlight span {
+        font-size: 23px;
+        padding: 8px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="scroll-track"></div>
+
+  <div id="viewport">
+    <!-- 5-Layer 3D Parallax Scene -->
+    <div id="scene-3d">
+      <div class="p-layer" id="layer-0" data-depth="0">
+        <img id="img-l0" alt="远山浩渺江面（NB3遮挡补全）" />
+        <div class="layer-frame">
+          <div class="layer-tag"><span class="tag-accent">L0 远景底图</span>水墨远山与浩渺江面<span class="tag-sub">✦ NB3 无痕遮挡补全</span></div>
+          <div id="inpaint-highlight"><span>▲ 原被火船与暗礁遮挡处 · NB3 自动补全连续水墨江波</span></div>
+        </div>
+      </div>
+
+      <div class="p-layer is-alpha" id="layer-1" data-depth="1">
+        <img id="img-l1" alt="中远景右岸连环战船" />
+        <div class="layer-frame">
+          <div class="layer-tag"><span class="tag-accent">L1 中远景</span>右岸连环敌舰火海<span class="tag-sub">2K 原生透明 PNG</span></div>
+        </div>
+      </div>
+
+      <div class="p-layer is-alpha" id="layer-2" data-depth="2">
+        <img id="img-l2" alt="中景赤壁峭壁城楼" />
+        <div class="layer-frame">
+          <div class="layer-tag"><span class="tag-accent">L2 中景</span>左岸赤壁悬崖城楼<span class="tag-sub">2K 原生透明 PNG</span></div>
+        </div>
+      </div>
+
+      <div class="p-layer is-alpha" id="layer-3" data-depth="3">
+        <img id="img-l3" alt="中近景江心冲锋火船" />
+        <div class="layer-frame">
+          <div class="layer-tag"><span class="tag-accent">L3 中近景</span>江心破浪冲锋火船<span class="tag-sub">2K 原生透明 PNG</span></div>
+        </div>
+      </div>
+
+      <div class="p-layer is-alpha" id="layer-4" data-depth="4">
+        <img id="img-l4" alt="近景苍岩芦苇与战旗" />
+        <div class="layer-frame">
+          <div class="layer-tag"><span class="tag-accent">L4 近景框景</span>江岸苍岩芦苇与战旗<span class="tag-sub">2K 原生透明 PNG</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single-Image Original Master Overlay -->
+    <div id="master-overlay">
+      <img id="img-master" alt="Nano Banana 3 原始单张水墨画作" />
+    </div>
+    <div id="scan-beam"></div>
+
+    <!-- Real-time Water Shimmer & Rising Fire Sparks Canvas -->
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- Finale NB3 Brush Calligraphy & Cinnabar Seal -->
+    <div id="finale-stage">
+      <div id="finale-backdrop"></div>
+      <div class="title-lockup">
+        <img id="cal-img" alt="赤壁书法片名" />
+        <img id="seal-img" alt="朱红篆刻印章" />
+      </div>
+      <div class="finale-caption">
+        <div class="finale-poem">火烧连营 · 纵深穿越水墨长卷</div>
+        <div class="finale-credit-pill">素材由 Nano Banana 3 生成 · 5 层透明拆解与书法渲染</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Mode & Narrative HUD -->
+  <div id="top-hud">
+    <div class="mode-bar">
+      <button class="mode-btn active" data-mode="director" id="btn-director">▶ 导演巡航</button>
+      <button class="mode-btn" data-mode="original" id="btn-original">NB3 原画</button>
+      <button class="mode-btn" data-mode="explode" id="btn-explode">3D 炸开拆解</button>
+      <button class="mode-btn" data-mode="scroll" id="btn-scroll">滚轮穿江视差</button>
+    </div>
+    <div id="stage-banner">
+      <span class="step-dot"></span>
+      <span class="step-tag" id="banner-tag">NB3 原画</span>
+      <span id="banner-desc">单张 2K 水墨淡彩《赤壁之战》生成</span>
+    </div>
+  </div>
+
+  <!-- Bottom Scroll Depth & Attribution -->
+  <div id="bottom-hud">
+    <span id="depth-label">推进深度 0%</span>
+    <div class="progress-track"><div id="progress-fill"></div></div>
+    <span>素材由 Nano Banana 3 生成</span>
+  </div>
+
+  <div class="nb3-badge-corner">素材由 Nano Banana 3 生成</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 1. Resolve offline assets (prefer bundled Base64 data URLs for zero-CORS file:// & instant load, fallback to ./assets/)
+      const BUNDLE = window.NB3_CASE1_ASSETS || {};
+      function assetUrl(filename) {
+        return BUNDLE[filename] || ("./assets/" + filename);
+      }
+
+      const imgMap = {
+        "img-master": "master-chibi.jpg",
+        "img-l0": "layer0-bg.jpg",
+        "img-l1": "layer1-armada.png",
+        "img-l2": "layer2-cliff.png",
+        "img-l3": "layer3-fireships.png",
+        "img-l4": "layer4-foreground.png",
+        "cal-img": "title-calligraphy.png",
+        "seal-img": "title-seal.png"
+      };
+      Object.keys(imgMap).forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.src = assetUrl(imgMap[id]);
+      });
+
+      // 2. DOM References
+      const scene3d = document.getElementById("scene-3d");
+      const layerEls = [
+        document.getElementById("layer-0"),
+        document.getElementById("layer-1"),
+        document.getElementById("layer-2"),
+        document.getElementById("layer-3"),
+        document.getElementById("layer-4")
+      ];
+      const masterOverlay = document.getElementById("master-overlay");
+      const scanBeam = document.getElementById("scan-beam");
+      const finaleStage = document.getElementById("finale-stage");
+      const calImg = document.getElementById("cal-img");
+      const sealImg = document.getElementById("seal-img");
+      const bannerTag = document.getElementById("banner-tag");
+      const bannerDesc = document.getElementById("banner-desc");
+      const depthLabel = document.getElementById("depth-label");
+      const progressFill = document.getElementById("progress-fill");
+      const modeBtns = document.querySelectorAll(".mode-btn");
+
+      // 3. Math helpers
+      function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function smoothstep(e0, e1, x) {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+      function easeOutBack(t) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      // 4. State Machine
+      const params = new URLSearchParams(window.location.search);
+      const isAutoplayParam = params.get("autoplay") === "1";
+      // Start in director showcase immediately so first 2 seconds always hook the viewer!
+      let currentMode = params.get("mode") || "director";
+      let directorStart = performance.now();
+      const DIRECTOR_DURATION = 18400; // 18.4s loop; cleanly holds finale through 18.0s recording
+
+      let targetScroll = 0;
+      let smoothScroll = 0;
+      let mouseTargetX = 0, mouseTargetY = 0;
+      let mouseSmoothX = 0, mouseSmoothY = 0;
+      let sealBurstTriggered = false;
+
+      function setMode(mode) {
+        currentMode = mode;
+        modeBtns.forEach(function (b) {
+          b.classList.toggle("active", b.dataset.mode === mode);
+        });
+        if (mode === "director") {
+          directorStart = performance.now();
+          sealBurstTriggered = false;
+          window.scrollTo(0, 0);
+        } else if (mode === "explode") {
+          document.body.classList.add("is-exploded");
+        } else {
+          document.body.classList.remove("is-exploded");
+        }
+      }
+
+      modeBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setMode(btn.dataset.mode);
+        });
+      });
+
+      // Mouse movement damped parallax
+      window.addEventListener("mousemove", function (e) {
+        mouseTargetX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+        mouseTargetY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      }, { passive: true });
+
+      // Wheel / Scroll interrupts director mode (unless locked by ?autoplay=1 recording) and enters interactive scroll mode
+      window.addEventListener("wheel", function () {
+        if (!isAutoplayParam && currentMode === "director") {
+          const maxScroll = Math.max(1, document.getElementById("scroll-track").offsetHeight - window.innerHeight);
+          window.scrollTo(0, smoothScroll * maxScroll);
+          setMode("scroll");
+        }
+      }, { passive: true });
+
+      window.addEventListener("scroll", function () {
+        if (currentMode === "scroll") {
+          const maxScroll = Math.max(1, document.getElementById("scroll-track").offsetHeight - window.innerHeight);
+          targetScroll = clamp(window.scrollY / maxScroll, 0, 1);
+        }
+      }, { passive: true });
+
+      // 5. Canvas Particle & Water Shimmer System (60fps)
+      const canvas = document.getElementById("fx-canvas");
+      const ctx = canvas.getContext("2d");
+      let cw = 1920, ch = 1080, dpr = 1;
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      const SPARK_COUNT = 135;
+      const sparks = [];
+      function createSpark(randomY) {
+        const depth = Math.random(); // 0 far, 1 near
+        return {
+          x: Math.random() * cw,
+          y: randomY ? (ch * 0.22 + Math.random() * ch * 0.82) : (ch + Math.random() * 60),
+          vx: (Math.random() - 0.36) * (0.45 + depth * 1.35),
+          vy: -(0.65 + depth * 2.15 + Math.random() * 0.8),
+          size: 1.0 + depth * 3.1,
+          phase: Math.random() * Math.PI * 2,
+          freq: 0.018 + Math.random() * 0.025,
+          isGold: Math.random() > 0.38,
+          alpha: 0.35 + Math.random() * 0.65,
+          burst: false,
+          life: 1.0
+        };
+      }
+      for (let i = 0; i < SPARK_COUNT; i++) {
+        sparks.push(createSpark(true));
+      }
+
+      function spawnSealBurst() {
+        const rect = sealImg.getBoundingClientRect();
+        const bx = rect.width ? (rect.left + rect.width * 0.5) : (cw * 0.62);
+        const by = rect.height ? (rect.top + rect.height * 0.5) : (ch * 0.54);
+        for (let i = 0; i < 34; i++) {
+          const ang = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.2;
+          const spd = 1.8 + Math.random() * 4.6;
+          sparks.push({
+            x: bx,
+            y: by,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.6,
+            size: 1.8 + Math.random() * 2.6,
+            phase: Math.random() * 6,
+            freq: 0.04,
+            isGold: i % 3 !== 0,
+            alpha: 1.0,
+            burst: true,
+            life: 1.0
+          });
+        }
+      }
+
+      // Water wave ribbons
+      const RIBBON_COUNT = 26;
+      const ribbons = [];
+      for (let i = 0; i < RIBBON_COUNT; i++) {
+        ribbons.push({
+          u: 0.24 + Math.random() * 0.52, // central river corridor
+          v: 0.56 + Math.random() * 0.40,
+          len: 46 + Math.random() * 130,
+          thick: 1.0 + Math.random() * 2.0,
+          speed: 0.9 + Math.random() * 1.6,
+          offset: Math.random() * Math.PI * 2,
+          warm: Math.random() > 0.3
+        });
+      }
+
+      function renderFX(nowSec, explodeFactor, progress) {
+        ctx.clearRect(0, 0, cw, ch);
+
+        // A) Shimmering golden/vermilion firelight ripples on Yangtze river water (fades out while 3D exploded)
+        const waterVis = (1 - explodeFactor) * 0.85;
+        if (waterVis > 0.02) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          for (let i = 0; i < ribbons.length; i++) {
+            const rb = ribbons[i];
+            const wave = Math.sin(nowSec * rb.speed + rb.offset);
+            const pulse = 0.5 + 0.5 * Math.sin(nowSec * (rb.speed * 1.3) + rb.offset * 1.7);
+            const rx = rb.u * cw + wave * 18 + (rb.u - 0.5) * progress * 140;
+            const ry = rb.v * ch + progress * (rb.v - 0.52) * 120;
+            const halfL = rb.len * (0.65 + 0.35 * pulse) * (1 + progress * 0.35) * 0.5;
+
+            const grad = ctx.createLinearGradient(rx - halfL, ry, rx + halfL, ry);
+            const a = waterVis * (0.09 + 0.16 * pulse);
+            const col = rb.warm ? "242, 192, 98" : "228, 96, 54";
+            grad.addColorStop(0, "rgba(" + col + ", 0)");
+            grad.addColorStop(0.5, "rgba(" + col + ", " + a.toFixed(3) + ")");
+            grad.addColorStop(1, "rgba(" + col + ", 0)");
+
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = rb.thick;
+            ctx.beginPath();
+            ctx.moveTo(rx - halfL, ry);
+            ctx.quadraticCurveTo(rx, ry + wave * 2.4, rx + halfL, ry);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // B) Rising glowing embers & sparks
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.phase += sp.freq;
+          sp.x += sp.vx + Math.sin(sp.phase) * 0.45;
+          sp.y += sp.vy * (1 + progress * 0.35);
+
+          if (sp.burst) {
+            sp.vx *= 0.95;
+            sp.vy = sp.vy * 0.95 + 0.04;
+            sp.life -= 0.022;
+            if (sp.life <= 0) {
+              sparks.splice(i, 1);
+              continue;
+            }
+          } else if (sp.y < -20 || sp.x < -40 || sp.x > cw + 40) {
+            sparks[i] = createSpark(false);
+            continue;
+          }
+
+          const flicker = 0.62 + 0.38 * Math.sin(sp.phase * 3.1);
+          const alpha = sp.alpha * flicker * (sp.burst ? sp.life : (1 - 0.35 * explodeFactor));
+          if (alpha <= 0.01) continue;
+
+          const r = sp.size;
+          const g = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, r * 2.8);
+          if (sp.isGold) {
+            g.addColorStop(0, "rgba(255, 244, 200, " + alpha.toFixed(3) + ")");
+            g.addColorStop(0.45, "rgba(232, 168, 64, " + (alpha * 0.65).toFixed(3) + ")");
+            g.addColorStop(1, "rgba(212, 120, 30, 0)");
+          } else {
+            g.addColorStop(0, "rgba(255, 210, 170, " + alpha.toFixed(3) + ")");
+            g.addColorStop(0.45, "rgba(224, 68, 42, " + (alpha * 0.68).toFixed(3) + ")");
+            g.addColorStop(1, "rgba(180, 32, 20, 0)");
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, r * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 6. Layer Parallax & 3D Explode Kinematics
+      // Per-layer depth profile for camera zoom-through Yangtze river (adapts explode offsets for 16:9 vs 9:16)
+      const LAYER_SPECS = [
+        { xExpL: -230, yExpL: -82, zExpL: -260, xExpP: -124, yExpP: -150, zExpP: -220, zoomMax: 1.10, dxMax:   0, dyMax: -14, mouseK:  6, bobAmp: 0.0 }, // L0 Far mountains & river
+        { xExpL: -115, yExpL: -41, zExpL: -130, xExpP:  -62, yExpP:  -75, zExpP: -110, zoomMax: 1.24, dxMax:  46, dyMax: -18, mouseK: 14, bobAmp: 0.8 }, // L1 Mid-far right-bank armada
+        { xExpL:    0, yExpL:   0, zExpL:    0, xExpP:    0, yExpP:    0, zExpP:    0, zoomMax: 1.38, dxMax: -84, dyMax: -22, mouseK: 22, bobAmp: 0.0 }, // L2 Mid left Red Cliffs fortress
+        { xExpL:  115, yExpL:  41, zExpL:  130, xExpP:   62, yExpP:   75, zExpP:  110, zoomMax: 1.62, dxMax: -62, dyMax:  30, mouseK: 34, bobAmp: 3.2 }, // L3 Mid-near charging fire-ships
+        { xExpL:  230, yExpL:  82, zExpL:  260, xExpP:  124, yExpP:  150, zExpP:  220, zoomMax: 2.06, dxMax:   0, dyMax: 162, mouseK: 52, bobAmp: 1.2 }  // L4 Near rocks, reeds & war banner
+      ];
+
+      function updateBanner(tag, desc) {
+        if (bannerTag.textContent !== tag) bannerTag.textContent = tag;
+        if (bannerDesc.textContent !== desc) bannerDesc.textContent = desc;
+      }
+
+      function tick(now) {
+        const nowSec = now * 0.001;
+        const isPortrait = ch > cw;
+        let autoParallaxX = 0;
+        let autoParallaxY = 0;
+
+        let masterAlpha = 0;
+        let scanProgress = -1;
+        let explodeT = 0;     // 0 = flat 2D aligned, 1 = 3D exploded perspective
+        let orbitYaw = 0;     // degrees
+        let orbitPitch = 0;   // degrees
+        let scrollP = 0;      // 0..1 camera zoom-through depth
+        let titleT = 0;       // 0..1 calligraphy reveal
+        let sealT = 0;        // 0..1 red seal stamp drop
+
+        if (currentMode === "director") {
+          const rawElapsed = Math.max(0, now - directorStart);
+          const elapsed = isAutoplayParam ? Math.min(rawElapsed, 18100) : (rawElapsed % DIRECTOR_DURATION);
+          const t = elapsed * 0.001; // 0 .. 18.0s+
+
+          // Phase 1 (0.0s - 1.45s): NB3 Original Master + Golden Scan Beam (immediate motion in <0.1s!)
+          if (t < 1.45) {
+            masterAlpha = 1 - smoothstep(1.15, 1.45, t);
+            scanProgress = clamp(t / 1.25, 0, 1);
+            updateBanner("NB3 原画", "单张 2K 水墨淡彩《赤壁之战》生成");
+          }
+          // Phase 2 (1.25s - 5.35s): 3D Spatial Explode showing 5 transparent PNG layers & NB3 occlusion inpainting
+          if (t >= 1.25 && t < 5.35) {
+            const enterE = easeInOutCubic(clamp((t - 1.25) / 1.05, 0, 1));
+            const exitE = 1 - easeInOutCubic(clamp((t - 4.25) / 1.05, 0, 1));
+            explodeT = Math.min(enterE, exitE);
+            const sweep = clamp((t - 1.25) / 4.0, 0, 1);
+            const yawStart = isPortrait ? -26 : -30;
+            const yawEnd = isPortrait ? -14 : -17;
+            const pitchStart = isPortrait ? 12 : 10;
+            const pitchEnd = isPortrait ? 6 : 5;
+            orbitYaw = lerp(yawStart, yawEnd, easeInOutCubic(sweep)) * explodeT;
+            orbitPitch = lerp(pitchStart, pitchEnd, sweep) * explodeT;
+            if (t >= 1.45 && t < 4.85) {
+              updateBanner("透明拆层与补全", "Image Extract 拆解 5 层透明 PNG 并补全江面");
+            }
+          }
+
+          // Phase 3 (5.25s - 13.85s): Camera Zoom-Through & Lateral Parallax across blazing Yangtze River
+          if (t >= 5.25) {
+            scrollP = easeInOutCubic(clamp((t - 5.25) / 8.5, 0, 1));
+            const swayEnv = smoothstep(5.25, 6.4, t) * (1 - smoothstep(12.6, 14.0, t));
+            autoParallaxX = Math.sin((t - 5.25) * 0.82) * 0.78 * swayEnv;
+            autoParallaxY = Math.cos((t - 5.25) * 0.58) * 0.42 * swayEnv;
+            if (t < 13.4) {
+              updateBanner("纵深视差推进", "5 层差速穿江推进 · 实时火星升腾与江波微光");
+            }
+          }
+
+          // Phase 4 (13.4s - 18.0s+): Finale NB3 Brush Calligraphy "赤壁" & Cinnabar Seal Stamp
+          if (t >= 13.4) {
+            const uTitle = clamp((t - 13.4) / 0.95, 0, 1);
+            titleT = 1 - Math.pow(1 - uTitle, 3);
+            sealT = clamp((t - 14.15) / 0.55, 0, 1);
+            updateBanner("水墨书法片名", "NB3 行草毛笔书法《赤壁》与朱红篆印落款");
+            if (sealT > 0.55 && !sealBurstTriggered) {
+              sealBurstTriggered = true;
+              spawnSealBurst();
+            }
+          } else {
+            sealBurstTriggered = false;
+          }
+
+          smoothScroll = scrollP;
+        } else if (currentMode === "original") {
+          masterAlpha = 1;
+          explodeT = 0;
+          smoothScroll = lerp(smoothScroll, 0, 0.1);
+          scrollP = smoothScroll;
+          updateBanner("NB3 原画", "拆层前的单张 2K《赤壁之战》水墨原图");
+        } else if (currentMode === "explode") {
+          masterAlpha = 0;
+          explodeT = 1;
+          orbitYaw = -28 + mouseSmoothX * 20;
+          orbitPitch = 8 - mouseSmoothY * 9;
+          smoothScroll = lerp(smoothScroll, 0, 0.12);
+          scrollP = 0;
+          updateBanner("3D 分层透视", "5 层原生透明 PNG 阶梯拆解与江面无痕补全");
+        } else {
+          // Interactive wheel scroll mode
+          masterAlpha = 0;
+          explodeT = 0;
+          smoothScroll = lerp(smoothScroll, targetScroll, 0.085);
+          scrollP = smoothScroll;
+          titleT = smoothstep(0.80, 0.95, scrollP);
+          sealT = clamp((scrollP - 0.90) / 0.09, 0, 1);
+          if (sealT > 0.6 && !sealBurstTriggered) {
+            sealBurstTriggered = true;
+            spawnSealBurst();
+          } else if (sealT < 0.2) {
+            sealBurstTriggered = false;
+          }
+          if (scrollP > 0.84) {
+            updateBanner("终章 · 赤壁", "NB3 毛笔书法片名与朱红篆印 · 上滚可退回远景");
+          } else {
+            updateBanner("滚轮穿江漫游", "向下滚动推进镜头穿过火船 · 鼠标微移阻尼摆动");
+          }
+        }
+
+        mouseSmoothX = lerp(mouseSmoothX, mouseTargetX + autoParallaxX, 0.075);
+        mouseSmoothY = lerp(mouseSmoothY, mouseTargetY + autoParallaxY, 0.075);
+
+        // Apply Master Overlay & Scan Beam
+        masterOverlay.style.opacity = masterAlpha.toFixed(3);
+        if (scanProgress >= 0 && scanProgress <= 1) {
+          scanBeam.style.opacity = Math.sin(scanProgress * Math.PI).toFixed(3);
+          const bx = lerp(-140, cw + 140, scanProgress);
+          scanBeam.style.transform = "translate3d(" + bx.toFixed(1) + "px, 0, 0)";
+        } else {
+          scanBeam.style.opacity = "0";
+        }
+
+        // Drive gold frame & tag alpha deterministically from explodeT
+        const frameAlpha = smoothstep(0.02, 0.22, explodeT);
+        const tagAlpha = smoothstep(0.32, 0.65, explodeT);
+        scene3d.style.setProperty("--explode-alpha", frameAlpha.toFixed(3));
+        scene3d.style.setProperty("--tag-alpha", tagAlpha.toFixed(3));
+        document.body.classList.toggle("is-exploded", explodeT > 0.18);
+
+        // Apply 3D Container Transform (full-bodied responsive scale & optical centering for native 16:9 & 9:16!)
+        if (explodeT > 0.001) {
+          const targetExplodeScale = isPortrait ? 0.43 : 0.43;
+          const sc = lerp(1.0, targetExplodeScale, explodeT);
+          const cx = (isPortrait ? -18 : -38) * explodeT;
+          const cy = (isPortrait ? 14 : 6) * explodeT;
+          scene3d.style.transform =
+            "translate3d(" + cx.toFixed(1) + "px, " + cy.toFixed(1) + "px, 0) " +
+            "scale(" + sc.toFixed(4) + ") rotateX(" + orbitPitch.toFixed(2) + "deg) rotateY(" + orbitYaw.toFixed(2) + "deg)";
+        } else {
+          // Subtle camera breathing sway during river voyage
+          const swayX = Math.sin(nowSec * 0.55) * 3.5 * scrollP;
+          const swayY = Math.cos(nowSec * 0.42) * 2.2 * scrollP;
+          scene3d.style.transform = "translate3d(" + swayX.toFixed(2) + "px, " + swayY.toFixed(2) + "px, 0)";
+        }
+
+        // Apply Per-Layer Parallax + Wave Bobbing + Mouse Damping + Staggered 3D Explode
+        const parallaxWeight = 1 - explodeT;
+        for (let i = 0; i < 5; i++) {
+          const sp = LAYER_SPECS[i];
+          const xExp = isPortrait ? sp.xExpP : sp.xExpL;
+          const yExp = isPortrait ? sp.yExpP : sp.yExpL;
+          const zExp = isPortrait ? sp.zExpP : sp.zExpL;
+          const baseScale = 1.055; // overscan margin so lateral parallax sway never reveals black edges
+          const zoom = lerp(1.0, lerp(baseScale, sp.zoomMax, scrollP), parallaxWeight);
+          const bobY = sp.bobAmp ? Math.sin(nowSec * 1.65 + i) * sp.bobAmp * parallaxWeight : 0;
+          const bobRot = (i === 3) ? Math.sin(nowSec * 1.35) * 0.35 * parallaxWeight : 0;
+
+          const tx = (sp.dxMax * scrollP + mouseSmoothX * sp.mouseK) * parallaxWeight + xExp * explodeT;
+          const ty = (sp.dyMax * scrollP + mouseSmoothY * sp.mouseK * 0.55) * parallaxWeight + bobY + yExp * explodeT;
+          const tz = zExp * explodeT;
+
+          layerEls[i].style.transform =
+            "translate3d(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px, " + tz.toFixed(2) + "px) " +
+            "scale(" + zoom.toFixed(4) + ") rotateZ(" + bobRot.toFixed(3) + "deg)";
+        }
+
+        // Apply Finale Calligraphy & Cinnabar Seal Animation (calligraphy leads boldly without double-multiplying opacity)
+        if (titleT > 0.002) {
+          finaleStage.style.opacity = titleT.toFixed(3);
+          const calScale = lerp(1.14, 1.0, titleT);
+          const calY = lerp(10, 0, titleT);
+          calImg.style.opacity = "1";
+          calImg.style.transform = "translate3d(0, " + calY.toFixed(2) + "px, 0) scale(" + calScale.toFixed(4) + ")";
+
+          if (sealT > 0.01) {
+            const easeSeal = easeOutBack(sealT);
+            const sScale = lerp(1.75, 1.0, clamp(easeSeal, 0, 1.12));
+            const sRot = lerp(-12, 0, clamp(sealT, 0, 1));
+            sealImg.style.opacity = clamp(sealT * 1.5, 0, 1).toFixed(3);
+            sealImg.style.transform = "scale(" + sScale.toFixed(4) + ") rotate(" + sRot.toFixed(2) + "deg)";
+          } else {
+            sealImg.style.opacity = "0";
+          }
+        } else {
+          finaleStage.style.opacity = "0";
+          sealImg.style.opacity = "0";
+        }
+
+        // Update HUD Depth Meter
+        const pct = Math.round(scrollP * 100);
+        depthLabel.textContent = "推进深度 " + pct + "%";
+        progressFill.style.width = pct + "%";
+
+        // Render Dynamic River Water Shimmer & Fire Embers
+        renderFX(nowSec, explodeT, scrollP);
+
+        requestAnimationFrame(tick);
+      }
+
+      setMode(currentMode);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
